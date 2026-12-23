@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>llm-gateway: one busy app cannot crowd out the rest</title>
+    <meta
+      name="description"
+      content="An LLM gateway that gives every app its own rate limit, so a burst from one waits at the gate while the others still get answers. Replayed live in the page."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="llm-gateway: one busy app cannot crowd out the rest" />
+    <meta
+      property="og:description"
+      content="An LLM gateway that gives every app its own rate limit. A generated stream of calls is replayed in the page, with and without it."
+    />
+    <meta property="og:url" content="https://kamalesansam.github.io/llm-gateway/" />
+    <meta property="og:image" content="https://kamalesansam.github.io/llm-gateway/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#10294a" />
+    <link rel="canonical" href="https://kamalesansam.github.io/llm-gateway/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="on-dark">
+    <main>
+      <section class="hero" aria-labelledby="promise">
+        <div class="copy">
+          <h1 id="promise"><span class="keep">One app floods.</span> <span class="keep">The others still get answers.</span></h1>
+          <p class="standfirst">
+            llm-gateway sits between your apps and the language models they call. Each app gets its own allowance, so
+            a burst from one waits at the gate and the rest go through.
+          </p>
+        </div>
+
+        <figure class="graph">
+          <figcaption>
+            <!--slot:calls--> generated calls over <!--slot:seconds--> seconds, from three apps to two simulated
+            providers. Time runs left to right.
+          </figcaption>
+          <div class="rows draws" id="graph-rows"><!--slot:graph--></div>
+          <div class="axis num" aria-hidden="true"><span>0 s</span><span class="at-10">10 s</span><span class="at-20">20 s</span><span>30 s</span></div>
+          <ul class="legend">
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path d="M6 3V20" /></svg>Answered</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path d="M6 20V29" /></svg>Refused by the provider</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path d="M6 8V28" /></svg>Held at the gate</li>
+          </ul>
+        </figure>
+
+        <div class="control">
+          <p class="label" id="rate-label">Each app may send</p>
+          <div class="rates" role="group" aria-labelledby="rate-label">
+            <button type="button" class="rate" data-rate="1" aria-pressed="false">1 a second</button>
+            <button type="button" class="rate" data-rate="2" aria-pressed="true">2 a second</button>
+            <button type="button" class="rate" data-rate="5" aria-pressed="false">5 a second</button>
+            <button type="button" class="rate" data-rate="null" aria-pressed="false">No gateway</button>
+          </div>
+          <p class="visually-hidden" id="announce" role="status"></p>
+        </div>
+
+        <table class="tally">
+          <caption class="visually-hidden">
+            What happened to each app's calls at the chosen limit
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">App</th>
+              <th scope="col">Sent</th>
+              <th scope="col">Answered</th>
+              <th scope="col">Held</th>
+              <th scope="col">Refused</th>
+            </tr>
+          </thead>
+          <tbody id="tally-rows">
+            <!--slot:tally-->
+          </tbody>
+        </table>
+      </section>
+
+      <section class="proof" aria-labelledby="proof-title">
+        <div class="copy">
+          <h2 id="proof-title">The same calls, with and without the gateway</h2>
+          <p>
+            Sent straight to the providers, the two steady apps lose <!--slot:steady-refused--> of their
+            <!--slot:steady-sent--> calls while the batch job runs. Through the gateway, at
+            <!--slot:default-rate--> calls a second for each app, they lose none.
+          </p>
+        </div>
+        <div class="pairs"><!--slot:proof--></div>
+        <div class="copy">
+          <p>
+            The batch job pays for it. It gets <!--slot:batch-through--> answers where it had
+            <!--slot:batch-direct-->, and its other <!--slot:batch-held--> calls are told how long to wait.
+          </p>
+          <p class="small">
+            Every figure comes from one command, <span class="nowrap">npm run replay</span>, which rebuilds the stream
+            from seed <!--slot:seed--> and writes results/replay.json. A test fails if that file and the code disagree.
+            The calls are generated and the providers are simulated: each provider allows
+            <!--slot:provider-rate--> calls a second across all apps.
+          </p>
+        </div>
+      </section>
+
+      <section class="why" aria-labelledby="why-title">
+        <div class="copy">
+          <h2 id="why-title">Why it matters</h2>
+          <p>
+            A model provider limits how many calls one account may send. When several apps share the account, they
+            share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help
+            desk gets an error.
+          </p>
+          <p>
+            A gateway gives each app a key and each key its own allowance. The busy job is told how long to wait. The
+            other apps never notice.
+          </p>
+        </div>
+      </section>
+
+      <section class="how" aria-labelledby="how-title">
+        <div class="copy">
+          <h2 id="how-title">One call, step by step</h2>
+          <p>Pick any call from the stream. Its ticket shows what the gateway did with it at the limit chosen above.</p>
+        </div>
+        <div class="picker">
+          <div id="strip"><!--slot:strip--></div>
+          <div class="links">
+            <button type="button" class="textbtn" id="earlier">Earlier call</button>
+            <button type="button" class="textbtn" id="later">Later call</button>
+            <button type="button" class="textbtn" id="next-away">Next call turned away</button>
+          </div>
+        </div>
+        <div class="ticket on-page" id="ticket" aria-live="polite"><!--slot:ticket--></div>
+        <p class="small">Answer times are simulated. No time is really spent.</p>
+      </section>
+
+      <section class="next" aria-labelledby="next-title">
+        <div class="copy">
+          <h2 id="next-title">What is next</h2>
+        </div>
+        <ol class="roadmap">
+          <li>
+            <span class="step">Limits for each key, and this replay</span>
+            <span class="state">Shipped</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/pull/8">Pull request 8</a>
+          </li>
+          <li>
+            <span class="step">Retries, timeouts and a second provider to fall back on</span>
+            <span class="state">Next</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/2">Issue 2</a>
+          </li>
+          <li>
+            <span class="step">A circuit breaker for each provider</span>
+            <span class="state">Next</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/3">Issue 3</a>
+          </li>
+          <li>
+            <span class="step">Usage and a budget for each key</span>
+            <span class="state">Next</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/4">Issue 4</a>
+          </li>
+          <li>
+            <span class="step">A load test of the gateway itself</span>
+            <span class="state">Next</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/5">Issue 5</a>
+          </li>
+          <li>
+            <span class="step">A learned router, rebuilt from the RouteLLM paper</span>
+            <span class="state">Next</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/6">Issue 6</a>
+          </li>
+          <li>
+            <span class="step">A recorded run against a real provider</span>
+            <span class="state">Next</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/7">Issue 7</a>
+          </li>
+        </ol>
+        <div class="links">
+          <a class="btn-primary" href="https://github.com/kamalesansam/llm-gateway">Read the source</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>A project by Sam Kamalesan.</p>
+      <p class="small">
+        Code under the MIT licence. Old Standard TT and Overpass are set under the SIL Open Font Licence. The calls on
+        this page are generated and the providers are simulated.
+      </p>
+    </footer>
+  </body>
+</html>
