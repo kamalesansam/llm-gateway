@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.checks/
+.claude-flow/
+.swarm/
+.DS_Store

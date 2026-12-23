@@ -1,0 +1,37 @@
+{
+  "name": "llm-gateway",
+  "private": true,
+  "version": "0.1.0",
+  "description": "LLM gateway with per-key rate limits across providers, replayed against scripted provider limits.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "serve": "node src/server.ts",
+    "replay": "node scripts/replay.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt src scripts tests vite.config.ts",
+    "format:check": "oxfmt --check src scripts tests vite.config.ts",
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource/old-standard-tt": "^5.3.1",
+    "@fontsource/overpass": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "fast-check": "^5.0.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

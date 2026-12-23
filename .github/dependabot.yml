@@ -1,0 +1,13 @@
+# Weekly dependency updates. Each pull request gets a real review from the daily run.
+# Add uv, pip or cargo entries when the project uses them.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

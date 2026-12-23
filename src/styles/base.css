@@ -1,0 +1,229 @@
+/*
+  What every project shares: sizes, motion, a reset and how controls behave. Nothing here has a
+  colour or a typeface. Those come from the project's own tokens.css, written from its look in the
+  control repo's LOOKS.md, which defines:
+
+    --page, --dark, --accent, --on-accent, --skeleton, --skeleton-dark
+    --font-display, --font-ui (and --font-text if the look has a third family)
+    the size, leading, tracking and measure tokens its DESIGN.md lists (--fs-prose and --lh-prose
+    are used below)
+
+  Import order in a page's stylesheet: fonts.css, tokens.css, base.css, then the page's own rules.
+*/
+
+:root {
+  /* spacing: one scale. A new step goes into DESIGN.md with its use before anything uses it. */
+  --s1: 8px;
+  --s2: 12px;
+  --s3: 16px;
+  --s4: 24px;
+  --s5: 32px;
+  --s6: 48px;
+  --inset: clamp(16px, 3.5vw, 56px);
+
+  /* component dimensions */
+  --hit: 44px;
+  --control: 48px;
+  --hairline: 1px;
+  --ring: 2px;
+
+  /* shape and motion */
+  --radius-none: 0;
+  --radius-round: 50%;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: 150ms;
+  --dur-fade: 400ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--dark);
+  font: 400 var(--fs-prose) / var(--lh-prose) var(--font-ui);
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+strong,
+th {
+  font-weight: 600;
+}
+
+/* The browser default for a subscript would fall under 12 px inside 14 px text. */
+sub {
+  font-size: 0.875em;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: 3px;
+}
+
+button,
+input {
+  border-radius: var(--radius-none);
+  color: inherit;
+  font: inherit;
+}
+
+.num,
+table,
+dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables have no outer border, but the browser default colour for one is a grey that is not a token. */
+table,
+thead,
+tbody {
+  border-color: currentColor;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Words that stay on one line together when they fit, and still wrap when the line is too narrow for them. */
+.keep {
+  display: inline-block;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Grounds. A section sets its ground, and components read --bg, --fg and --quiet only. */
+.on-page {
+  --bg: var(--page);
+  --fg: var(--dark);
+  --quiet: var(--skeleton);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.on-dark {
+  --bg: var(--dark);
+  --fg: var(--page);
+  --quiet: var(--skeleton-dark);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/*
+  Focus: the accent ring. Add .two-tone to a ground where the accent alone has under 3:1, which
+  check_look.py names for each look. An input cannot draw the inner ring itself: give its wrapper
+  the ring with :focus-within.
+*/
+:focus-visible {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: var(--ring);
+}
+
+.two-tone :is(a, button, summary):focus-visible {
+  position: relative;
+}
+
+.two-tone :is(a, button, summary):focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  outline: var(--ring) solid var(--fg);
+  pointer-events: none;
+}
+
+/* The primary button sits only on a ground where the accent has 3:1 or more. */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  padding: 0 var(--s4);
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 1rem / 1 var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-standard);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.textbtn {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 1rem / 1.4 var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* A text button that does not apply yet keeps its place, so nothing moves when it appears. */
+.textbtn:disabled {
+  visibility: hidden;
+}
+
+.textbtn:hover,
+.textbtn:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,146 @@
+# DESIGN.md: llm-gateway
+
+Sources of truth, in order: the owner's design rules (45 numbered "never" rules and a review checklist, kept outside this repo), then `results/replay.json` and the replay code that writes it, which every number on the page comes from. If this file and a source disagree, the source wins and this file is fixed.
+
+Add to this file first, then use. A colour, size, spacing step or radius that is not here does not exist.
+
+## 1. Visual theme and atmosphere
+
+A gateway is a dispatcher: calls arrive, each is sent down a line, and some are held at the gate. Dispatchers draw that as a train graph, with time running left to right, one row for each line and one stroke for each train. The page is that drawing, as a blueprint.
+
+It belongs to this product because its subject is traffic over lines that fill up, and no drawing shows a burst, a hold and a refusal on one axis as plainly.
+
+The page is Prussian blue from top to bottom. The pale ground appears once, as the ticket of a single call. Density is low: one drawing and one idea on each screen. What a visitor remembers is the block of ticks at the gate while the two lines below keep their even pace.
+
+Mood: exact, calm, technical, nocturnal, legible.
+
+## 2. Colour palette and roles
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `--dark` | `#10294a` | The ground of the whole page. Text on the ticket. |
+| `--page` | `#dde9f4` | Text and every stroke on the dark ground. The ground of the ticket. |
+| `--accent` | `#f2941f` | The primary button's fill and the focus ring. Nothing else. |
+| `--on-accent` | `#10294a` | Text on the primary button. |
+| `--skeleton-dark` | `color-mix(in srgb, var(--page) 40%, var(--dark))`, `#62768e` | The quiet line: rails, table rules, the border of a limit button that is not pressed, the unchosen ticks in the picker. |
+| `--skeleton` | `color-mix(in srgb, var(--dark) 12%, var(--page))` | Kept for the shared stylesheet. Nothing on this page uses it. |
+
+Measured contrast:
+
+| Pair | Ratio |
+| --- | --- |
+| `--page` text on `--dark` | 11.85:1 |
+| `--dark` text on `--page` (the ticket) | 11.85:1 |
+| `--on-accent` on `--accent` (button text) | 6.28:1 |
+| `--accent` on `--dark` (button fill, focus ring) | 6.28:1 |
+| `--accent` on `--page` | 1.89:1, so nothing amber sits on the ticket and nothing on the ticket takes focus |
+| `--skeleton-dark` on `--dark` (control borders) | 3.12:1 |
+
+The primary button sits on the dark ground. The focus ring is the plain accent outline everywhere, since every control is on the dark ground.
+
+States are never told apart by colour. A call that was answered is a tick above its line, a call the provider refused is a short tick below it, and a call held at the gate is a tick on the gate's row.
+
+## 3. Typography
+
+| Job | Family | Weight | File | Bytes |
+| --- | --- | --- | --- | --- |
+| The voice: h1, h2 | Old Standard TT | 400 | `old-standard-tt-latin-400-normal.woff2` | 23,676 |
+| The fittings: everything else | Overpass | 400 | `overpass-latin-400-normal.woff2` | 16,976 |
+| | Overpass | 600 | `overpass-latin-600-normal.woff2` | 17,536 |
+| | | | Total | 58,188 |
+
+Old Standard TT is a modern face in the Scotch manner, the class of type that nineteenth-century timetables and scientific tables were set in, which is where a train graph comes from. Overpass descends from road-sign lettering, which suits a page about routing.
+
+Measured with the control repo's `font_metrics.py`: Old Standard TT has a cap height of 0.712 and an x-height of 0.456; Overpass 0.700 and 0.511. The cap heights are within 0.012, so the two align in a lockup. Overpass has the higher x-height and carries everything under 17 px. Its default digits are proportional and its `tnum` feature makes them tabular, so every row count, table and ticket value carries `font-variant-numeric: tabular-nums`. The voice never sets a number.
+
+| Token | Phone to laptop | Value |
+| --- | --- | --- |
+| `--fs-h1` | 38 to 72 | `clamp(2.375rem, 1.444rem + 3.82vw, 4.5rem)` |
+| `--fs-h2` | 30 to 48 | `clamp(1.875rem, 1.382rem + 2.022vw, 3rem)` |
+| `--fs-standfirst` | 19 to 22 | `clamp(1.1875rem, 1.105rem + 0.337vw, 1.375rem)` |
+| `--fs-prose` | 17 to 18 | `clamp(1.0625rem, 1.035rem + 0.112vw, 1.125rem)` |
+| `--fs-label` | 14 | `0.875rem` |
+| `--fs-small` | 13 | `0.8125rem`, kept for later sections |
+
+Element rules:
+
+- h1: the voice, 400, leading 1.04, tracking -0.015em, sentence case, balanced. Its two sentences are kept whole where they fit: three lines from 360 to 430 px, two lines from 768 px.
+- h2: the voice, 400, leading 1.08, tracking -0.015em, at most two lines at every width tested.
+- h3 (an app's name in the proof): Overpass 600 at 14 px.
+- Standfirst: Overpass 400, leading 1.4, measure 34rem.
+- Prose: Overpass 400, leading 1.5, measure 34rem.
+- Labels, captions, table cells, row names and counts: Overpass at 14 px, leading 1.4; names and headers at 600.
+
+Loading: self-hosted WOFF2, `font-display: swap`, with metric-matched fallbacks on Georgia and Arial from `font_metrics.py`. Only the voice is preloaded. `font-synthesis: none`.
+
+The headline weight of 400 is the default shipped, waiting on the owner's yes.
+
+## 4. Component stylings
+
+- **Primary button** ("Read the source", "Back to the gateway"): accent fill, `--on-accent` text, Overpass 600 at 16 px, 48 px tall, square. Hover `translateY(-1px)`, press `scale(0.98)`, 150 ms.
+- **Text button** (the three call pickers, the roadmap links): Overpass 600, no fill or border, underline on hover and focus, 44 px tall. A picker that does not apply is disabled and invisible and keeps its place.
+- **Limit button** (four, one pressed): 48 px tall, a 2 px border in the quiet line, Overpass 400. Pressed: the border in the pale ground and weight 600. `aria-pressed` carries the state. Hover and press move as the primary button does.
+- **Track**: an SVG 32 px tall, as wide as its column, whose width is always the stream's 30 seconds. A rail in the quiet line at 20 of 32. Ticks are 1.5 px strokes in the pale ground that do not scale with the drawing: answered from 3 to 20, refused from 20 to 29, held from 8 to 28.
+- **Row**: a name (600), a count (tabular) and a track. Phone: name and count on one line, the track under them. Wide: name, track, count in one line.
+- **Legend**: the three tick shapes, drawn, each with its word.
+- **Tally table**: one row for each app; numbers right-aligned and tabular; rules in the quiet line; fixed column widths so a change of limit moves nothing.
+- **Picker strip**: every call as a quiet tick and the chosen call as a 3 px stroke the full height.
+- **Ticket**: the pale ground, square, 24 px padding. Four facts as a `dl` with hairline rules in the dark, then three numbered steps. Each step holds three lines, so the ticket has the same height for every call.
+- **Roadmap row**: the step, its state (600) and a text button to its issue or pull request.
+- **404**: the dark ground, the headline, one sentence, the primary button and a real picture of the page.
+
+States: the page has no network request after it loads, no text input and no empty set, so loading, error, offline, slow network, no results, permission and validation do not arise. The spec argues each.
+
+## 5. Layout principles
+
+The spacing scale is the shared one: 8, 12, 16, 24, 32, 48 px (`--s1` to `--s6`), with a side inset of `clamp(16px, 3.5vw, 56px)`. This project adds `--s7: 96px`, the space between two sections.
+
+Content is at most 68rem wide (`--content`). Text sits in a column of 34rem on the left. Drawings take the full content width. Text is never beside a drawing.
+
+Named dimensions: `--track-h: 32px`, `--tick: 1.5px`, `--tick-strong: 3px`, `--name-w: 7.5rem` (the column of row names in the wide layout).
+
+Everything is square. `--radius-round` is not used.
+
+## 6. Depth and elevation
+
+There is none. The ticket is told from the page by its ground alone. Nothing overlaps, so the page has one layer and no `z-index`.
+
+## 7. Do's and don'ts
+
+- Do keep every track the same 30 seconds wide, so ticks in different rows line up.
+- Do say beside every drawing that the calls are generated and the providers simulated.
+- Do tell states apart by a tick's position and length.
+- Don't colour a state. Don't put amber anywhere but the primary button and the focus ring (rules 5 and 6).
+- Don't draw a terminal, a code window or monospace text (rule 20).
+- Don't borrow a sibling's device: no boxes for characters, no square marks in a field, no uncovered line, no split ground, no slip that waits.
+- Owned here: the time axis shared down the page, lines as rows and calls as ticks, the gate row, the pale ticket on a dark page.
+- Leaned on most: rules 5, 6, 11, 13, 18, 20, 29, 32, 34, 38.
+
+## 8. Responsive behaviour
+
+Phone first. One wide layout from 960 px wide and 600 px tall: a row puts its name, track and count on one line, and the axis, legend and picker are inset to match the tracks. From 600 px the four limit buttons sit in one row; below it, two by two.
+
+Tested at 360, 390, 430, 768, 1024 and 1280 px, and at 1280 by 609. No viewport units set a height. Every control is at least 44 px tall.
+
+## 9. Agent prompt guide
+
+Tokens at a glance: ground `#10294a`, line work `#dde9f4`, accent `#f2941f` for the primary button and focus only, quiet line `--skeleton-dark`. Old Standard TT 400 for h1 and h2, Overpass 400 and 600 for the rest, tabular digits.
+
+Prompts that work:
+
+1. "Add a row to the graph for a third provider, with the same track and the same tick shapes."
+2. "Add a state for a call that was retried: choose a tick shape, add it to the legend and to this file first."
+3. "Add a roadmap row for the new issue, in the same grid."
+
+Before handing off: `npm test`, `npm run build`, the control repo's `check_demo.py` at 390 and 1280 px, and every limit and every picker pressed once.
+
+## 10. Motion
+
+Tokens: `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`, `--dur-press: 150ms`.
+
+| Moment | Trigger | What moves | Reduced motion |
+| --- | --- | --- | --- |
+| The stream arrives | Page load, once | The hero's ticks fade in second by second, left to right: 200 ms each, the last starting at 3.8 s, done in 4 s. Opacity only. | The finished graph from the start. |
+| Press | Hover and press on a button | `translateY(-1px)` and `scale(0.98)`, 150 ms | None. |
+
+A change of limit is a cut: the stream is already on screen. Nothing else moves.

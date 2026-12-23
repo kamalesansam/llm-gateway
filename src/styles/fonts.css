@@ -1,0 +1,60 @@
+/*
+  Two families, self-hosted from Fontsource 5.3.1, latin subsets: 58,188 bytes in all.
+  The fallback rules are from the control repo's font_metrics.py, measured on these files, so the
+  swap keeps line lengths. Only the voice is preloaded (vite.config.ts), for the first headline.
+*/
+
+@font-face {
+  font-family: "Old Standard TT";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/old-standard-tt/files/old-standard-tt-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/overpass/files/overpass-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/overpass/files/overpass-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Old Standard TT Fallback";
+  font-weight: 400;
+  src: local("Georgia");
+  size-adjust: 97.61%;
+  ascent-override: 78.06%;
+  descent-override: 24.38%;
+  line-gap-override: 24.18%;
+}
+
+@font-face {
+  font-family: "Overpass Fallback";
+  font-weight: 400;
+  src: local("Arial");
+  size-adjust: 101.15%;
+  ascent-override: 87.3%;
+  descent-override: 37.86%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Overpass Fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial");
+  size-adjust: 96.51%;
+  ascent-override: 91.49%;
+  descent-override: 39.68%;
+  line-gap-override: 0%;
+}
