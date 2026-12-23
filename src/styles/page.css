@@ -124,6 +124,7 @@ figcaption {
 }
 
 .track .rail,
+.key .rail,
 .track .quiet {
   stroke: var(--quiet);
   stroke-width: var(--hairline);
@@ -232,8 +233,22 @@ figcaption {
   table-layout: fixed;
 }
 
-.tally th:first-child {
-  width: 34%;
+/* Widths by the longest header in each column, so two headers never touch at 360 px. */
+.tally th:nth-child(1) {
+  width: 30%;
+}
+
+.tally th:nth-child(2),
+.tally th:nth-child(4) {
+  width: 14%;
+}
+
+.tally th:nth-child(3) {
+  width: 22%;
+}
+
+.tally th:nth-child(5) {
+  width: 20%;
 }
 
 .tally th,

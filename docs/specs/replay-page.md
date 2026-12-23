@@ -49,7 +49,7 @@ Numbers written as {name} are filled by the build from the replay.
 - Pick any call from the stream. Its ticket shows what the gateway did with it at the limit chosen above.
 - Pickers: Earlier call, Later call, Next call turned away.
 - Ticket facts: Call ("{n} of {calls}, at {t} s"), From, Asked for, Outcome ("Held at the gate", "Answered by {line}", "Refused by {line}").
-- Ticket steps, through the gateway: "The key belongs to {app}. Its bucket holds {capacity} tokens and gains {rate} a second." Then "The bucket had a token to spend. {n} were left after this call." or "The bucket was empty. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} ms." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "The call never reached a provider, so it used none of the provider's limit."
+- Ticket steps, through the gateway: "The key belongs to {app}. Its bucket holds {capacity} tokens and gains {rate} a second." Then "The bucket had a token to spend. After this call it held {n}." or "The bucket was empty. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} ms." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "The call never reached a provider, so it used none of the provider's limit."
 - Ticket steps, with no gateway: "With no gateway, {app} calls the provider on the account every app shares." "Nothing counts this app's calls apart from the others." Then the provider's step as above.
 - Answer times are simulated. No time is really spent.
 - h2: What is next

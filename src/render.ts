@@ -51,9 +51,10 @@ function row(name: string, count: string, ticks: readonly Tick[], label: string)
   return `<div class="row"><span class="row-name">${name}</span><span class="row-count num">${count}</span>${track(ticks, label)}</div>`;
 }
 
-const onLine = (call: Traced): Tick => ({
+/** A call as its tick: above the line when answered, across it when held, short below it when refused. */
+const tickOf = (call: Traced): Tick => ({
   at: call.at,
-  kind: call.outcome === "answered" ? "up" : "down",
+  kind: call.outcome === "answered" ? "up" : call.outcome === "held" ? "across" : "down",
 });
 
 /** The hero's rows: the gate, then one row for each provider. */
@@ -74,7 +75,7 @@ export function graphRows(replay: Replay): string {
     return row(
       line.name,
       `${answered} answered, ${refused} refused`,
-      calls.map(onLine),
+      calls.map(tickOf),
       `${line.name}: ${plural(answered, "call", "calls")} answered and ${refused} refused.`,
     );
   });
@@ -97,7 +98,7 @@ export function rateLabel(rate: number | null): string {
 /** The proof: each app's calls drawn twice on the same axis, straight and through the gateway. */
 export function proofRows(direct: Replay, through: Replay): string {
   const ticksFor = (replay: Replay, caller: CallerName) =>
-    replay.calls.filter((call) => call.caller === caller).map(onLine);
+    replay.calls.filter((call) => call.caller === caller).map(tickOf);
   return CALLERS.map((caller) => {
     const straight = direct.byCaller[caller];
     const gated = through.byCaller[caller];
@@ -162,7 +163,7 @@ export function steps(call: Traced, replay: Replay): [string, string, string] {
   }
   return [
     first,
-    `The bucket had a token to spend. ${call.remaining} were left after this call.`,
+    `The bucket had a token to spend. After this call it held ${call.remaining}.`,
     reached,
   ];
 }
