@@ -1,0 +1,161 @@
+{
+  "what": "A seeded stream of generated calls replayed against two simulated providers, straight and through the gateway. Rebuilt by npm run replay.",
+  "scenario": {
+    "seed": 20261223,
+    "durationMs": 30000,
+    "steady": [
+      {
+        "caller": "helpdesk",
+        "model": "atlas-large",
+        "everyMs": 1000,
+        "jitterMs": 200
+      },
+      {
+        "caller": "search",
+        "model": "brook-small",
+        "everyMs": 750,
+        "jitterMs": 150
+      }
+    ],
+    "burst": {
+      "caller": "nightly-batch",
+      "fromMs": 8000,
+      "toMs": 16000,
+      "calls": 96
+    },
+    "providerLimit": {
+      "capacity": 5,
+      "refillPerSecond": 2.5
+    },
+    "providerLatency": {
+      "minMs": 300,
+      "maxMs": 900
+    },
+    "burstSeconds": 4,
+    "rates": [
+      1,
+      2,
+      5
+    ],
+    "defaultRate": 2
+  },
+  "calls": 166,
+  "direct": {
+    "rate": null,
+    "byCaller": {
+      "helpdesk": {
+        "sent": 30,
+        "answered": 25,
+        "held": 0,
+        "refused": 5
+      },
+      "search": {
+        "sent": 40,
+        "answered": 31,
+        "held": 0,
+        "refused": 9
+      },
+      "nightly-batch": {
+        "sent": 96,
+        "answered": 43,
+        "held": 0,
+        "refused": 53
+      }
+    },
+    "total": {
+      "sent": 166,
+      "answered": 99,
+      "held": 0,
+      "refused": 67
+    }
+  },
+  "gateway": [
+    {
+      "rate": 1,
+      "byCaller": {
+        "helpdesk": {
+          "sent": 30,
+          "answered": 30,
+          "held": 0,
+          "refused": 0
+        },
+        "search": {
+          "sent": 40,
+          "answered": 33,
+          "held": 7,
+          "refused": 0
+        },
+        "nightly-batch": {
+          "sent": 96,
+          "answered": 11,
+          "held": 85,
+          "refused": 0
+        }
+      },
+      "total": {
+        "sent": 166,
+        "answered": 74,
+        "held": 92,
+        "refused": 0
+      }
+    },
+    {
+      "rate": 2,
+      "byCaller": {
+        "helpdesk": {
+          "sent": 30,
+          "answered": 30,
+          "held": 0,
+          "refused": 0
+        },
+        "search": {
+          "sent": 40,
+          "answered": 40,
+          "held": 0,
+          "refused": 0
+        },
+        "nightly-batch": {
+          "sent": 96,
+          "answered": 23,
+          "held": 73,
+          "refused": 0
+        }
+      },
+      "total": {
+        "sent": 166,
+        "answered": 93,
+        "held": 73,
+        "refused": 0
+      }
+    },
+    {
+      "rate": 5,
+      "byCaller": {
+        "helpdesk": {
+          "sent": 30,
+          "answered": 27,
+          "held": 0,
+          "refused": 3
+        },
+        "search": {
+          "sent": 40,
+          "answered": 33,
+          "held": 0,
+          "refused": 7
+        },
+        "nightly-batch": {
+          "sent": 96,
+          "answered": 38,
+          "held": 37,
+          "refused": 21
+        }
+      },
+      "total": {
+        "sent": 166,
+        "answered": 98,
+        "held": 37,
+        "refused": 31
+      }
+    }
+  ]
+}
