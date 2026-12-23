@@ -1,0 +1,57 @@
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./base.css";
+
+/* The page takes the ground this look puts primary buttons on: .on-page or .on-dark on <main>. */
+.notfound {
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+  padding: var(--s6) var(--inset);
+}
+
+.notfound-inner,
+.notfound-copy {
+  display: grid;
+  gap: var(--s4);
+}
+
+.notfound-inner {
+  gap: var(--s6);
+}
+
+/* The headline and the sentence under it use the project's own heading and standfirst rules. */
+.links {
+  display: flex;
+}
+
+/* The screenshot is shown at its real size, so its text stays sharp. Set max-width to that size. */
+.notfound img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 960px) and (min-height: 600px) {
+  .notfound-inner {
+    grid-template-columns: 3fr 2fr;
+    align-items: center;
+    column-gap: var(--s6);
+  }
+}
+
+/* This project's own heading and standfirst rules, as on the main page. */
+.notfound h1 {
+  font: 400 var(--fs-h1) / var(--lh-display) var(--font-display);
+  letter-spacing: var(--ls-display);
+  text-wrap: balance;
+}
+
+.notfound .standfirst {
+  font-size: var(--fs-standfirst);
+  line-height: var(--lh-standfirst);
+}
+
+.notfound img {
+  max-width: 358px;
+}

@@ -80,9 +80,9 @@ The headline weight of 400 is the default shipped, waiting on the owner's yes.
 - **Primary button** ("Read the source", "Back to the gateway"): accent fill, `--on-accent` text, Overpass 600 at 16 px, 48 px tall, square. Hover `translateY(-1px)`, press `scale(0.98)`, 150 ms.
 - **Text button** (the three call pickers, the roadmap links): Overpass 600, no fill or border, underline on hover and focus, 44 px tall. A picker that does not apply is disabled and invisible and keeps its place.
 - **Limit button** (four, one pressed): 48 px tall, a 2 px border in the quiet line, Overpass 400. Pressed: the border in the pale ground and weight 600. `aria-pressed` carries the state. Hover and press move as the primary button does.
-- **Track**: an SVG 32 px tall, as wide as its column, whose width is always the stream's 30 seconds. A rail in the quiet line at 20 of 32. Ticks are 1.5 px strokes in the pale ground that do not scale with the drawing: answered from 3 to 20, refused from 20 to 29, held from 8 to 28.
+- **Track**: an SVG 32 px tall, as wide as its column, whose width is always the stream's 30 seconds. A rail in the quiet line at 20 of 32. Ticks are 1.5 px strokes in the pale ground that do not scale with the drawing: answered from 3 to 20, refused from 20 to 29, held from 8 to 28. A held call takes the held mark in every drawing, the proof included, so a short tick below the line always means a provider refused the call.
 - **Row**: a name (600), a count (tabular) and a track. Phone: name and count on one line, the track under them. Wide: name, track, count in one line.
-- **Legend**: the three tick shapes, drawn, each with its word.
+- **Legend**: the three tick shapes, each drawn on a short piece of rail so its place against the line can be read, each with its word.
 - **Tally table**: one row for each app; numbers right-aligned and tabular; rules in the quiet line; fixed column widths so a change of limit moves nothing.
 - **Picker strip**: every call as a quiet tick and the chosen call as a 3 px stroke the full height.
 - **Ticket**: the pale ground, square, 24 px padding. Four facts as a `dl` with hairline rules in the dark, then three numbered steps. Each step holds three lines, so the ticket has the same height for every call.

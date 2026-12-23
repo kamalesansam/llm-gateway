@@ -1,0 +1,387 @@
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./base.css";
+
+/* The train graph: dark from top to bottom, one column of text, drawings that share one time axis. */
+
+main,
+footer {
+  display: grid;
+  width: 100%;
+  max-width: calc(var(--content) + 2 * var(--inset));
+  margin: 0 auto;
+  padding: 0 var(--inset);
+}
+
+main {
+  gap: var(--s7);
+  padding-top: var(--s6);
+}
+
+section {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.copy {
+  display: grid;
+  gap: var(--s3);
+  max-width: var(--measure-prose);
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: var(--ls-display);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-display);
+}
+
+h2 {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+}
+
+h3 {
+  font: 600 var(--fs-label) / var(--lh-ui) var(--font-ui);
+}
+
+.hero .copy {
+  max-width: none;
+  gap: var(--s4);
+}
+
+.standfirst {
+  max-width: var(--measure-prose);
+  font-size: var(--fs-standfirst);
+  line-height: var(--lh-standfirst);
+}
+
+.small,
+figcaption,
+.axis,
+.legend,
+.row-name,
+.row-count,
+.label,
+.tally,
+.state {
+  font-size: var(--fs-label);
+  line-height: var(--lh-ui);
+}
+
+.small,
+figcaption {
+  max-width: var(--measure-prose);
+}
+
+/* The graph. Every track is the same 30 seconds wide, so ticks in different rows line up. */
+.graph,
+.pairs,
+.picker {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rows,
+.pair {
+  display: grid;
+  gap: var(--s2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--s3);
+  align-items: baseline;
+}
+
+.row-name {
+  font-weight: 600;
+}
+
+.track {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: var(--track-h);
+  overflow: visible;
+}
+
+.track path,
+.key path {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: var(--tick);
+  vector-effect: non-scaling-stroke;
+}
+
+.track .rail,
+.key .rail,
+.track .quiet {
+  stroke: var(--quiet);
+  stroke-width: var(--hairline);
+}
+
+.track .chosen {
+  stroke-width: var(--tick-strong);
+}
+
+/* The one drawing that moves: on load the hero's ticks come in second by second, in under 5 s. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.draws .track path:not(.rail) {
+  animation: arrive 200ms var(--ease-standard) backwards;
+  animation-delay: calc(var(--i) * 130ms);
+}
+
+/* The inner labels are centred on their own second, so they sit under the ticks they name. */
+.axis {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+}
+
+.axis .at-10,
+.axis .at-20 {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.axis .at-10 {
+  left: calc(100% / 3);
+}
+
+.axis .at-20 {
+  left: calc(200% / 3);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.key {
+  width: 12px;
+  height: var(--track-h);
+}
+
+/* The limit: four buttons, one pressed. The pressed one is told apart by its border and weight. */
+.control {
+  display: grid;
+  gap: var(--s2);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.rates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+  max-width: var(--measure-prose);
+}
+
+.rate {
+  min-height: var(--control);
+  padding: 0 var(--s2);
+  border: var(--ring) solid var(--quiet);
+  background: none;
+  font: 400 1rem / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-standard);
+}
+
+.rate[aria-pressed="true"] {
+  border-color: var(--fg);
+  font-weight: 600;
+}
+
+.rate:hover {
+  transform: translateY(-1px);
+}
+
+.rate:active {
+  transform: scale(0.98);
+}
+
+.tally {
+  width: 100%;
+  max-width: var(--measure-prose);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+/* Widths by the longest header in each column, so two headers never touch at 360 px. */
+.tally th:nth-child(1) {
+  width: 30%;
+}
+
+.tally th:nth-child(2),
+.tally th:nth-child(4) {
+  width: 14%;
+}
+
+.tally th:nth-child(3) {
+  width: 22%;
+}
+
+.tally th:nth-child(5) {
+  width: 20%;
+}
+
+.tally th,
+.tally td {
+  padding: var(--s2) 0;
+  border-bottom: var(--hairline) solid var(--quiet);
+  text-align: right;
+}
+
+.tally th:first-child {
+  text-align: left;
+}
+
+.tally tbody th {
+  font-weight: 400;
+}
+
+/* The proof: one block for each app, its calls drawn twice. */
+.pairs {
+  gap: var(--s5);
+}
+
+/* The ticket: the one pale object on the page. Nothing on it is amber and nothing on it takes focus. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
+}
+
+.ticket {
+  display: grid;
+  gap: var(--s4);
+  max-width: var(--measure-prose);
+  padding: var(--s4);
+}
+
+.ticket dl,
+.ticket ol {
+  display: grid;
+}
+
+.ticket dl div {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: var(--hairline) solid var(--fg);
+}
+
+.ticket dt {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.ticket ol {
+  gap: var(--s2);
+  counter-reset: step;
+}
+
+/* Each step holds three lines at 360 px, so a shorter step on the next call moves nothing below. */
+.ticket li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  min-height: calc(3 * var(--lh-prose) * var(--fs-prose));
+  counter-increment: step;
+}
+
+.ticket li::before {
+  content: counter(step);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmap {
+  display: grid;
+  max-width: var(--measure-prose);
+}
+
+.roadmap li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--s3);
+  align-items: baseline;
+  padding: var(--s2) 0;
+  border-bottom: var(--hairline) solid var(--quiet);
+}
+
+.roadmap .state {
+  font-weight: 600;
+}
+
+.roadmap .textbtn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+footer {
+  gap: var(--s1);
+  padding-top: var(--s7);
+  padding-bottom: var(--s6);
+}
+
+@media (min-width: 600px) {
+  .rates {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Wide: the name and the count move to the left of each track, so the tracks grow longer. */
+@media (min-width: 960px) and (min-height: 600px) {
+  .row {
+    grid-template-columns: var(--name-w) 1fr 11rem;
+    align-items: center;
+  }
+
+  .track {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .row-count {
+    grid-column: 3;
+    text-align: right;
+  }
+
+  .axis,
+  .picker {
+    margin-left: calc(var(--name-w) + var(--s3));
+    margin-right: calc(11rem + var(--s3));
+  }
+
+  .legend {
+    padding-left: calc(var(--name-w) + var(--s3));
+  }
+}

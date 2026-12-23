@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kamalesansam.github.io/llm-gateway/sitemap.xml
