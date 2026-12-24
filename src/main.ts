@@ -1,6 +1,12 @@
 import "./styles/page.css";
 import { featured, graphRows, strip, tallyRows, ticket } from "./render.ts";
-import { replayDirect, replayThroughGateway, type Replay } from "./sim/replay.ts";
+import {
+  replayDirect,
+  replayThroughGateway,
+  rescued,
+  type Replay,
+  type Traced,
+} from "./sim/replay.ts";
 import { generateStream, SCENARIO } from "./sim/scenario.ts";
 
 // The page arrives complete from the build. This script reruns the same gateway code in the tab
@@ -32,6 +38,7 @@ const ticketBox = need<HTMLElement>("#ticket");
 const earlier = need<HTMLButtonElement>("#earlier");
 const later = need<HTMLButtonElement>("#later");
 const nextAway = need<HTMLButtonElement>("#next-away");
+const nextRescued = need<HTMLButtonElement>("#next-rescued");
 const rateButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-rate]")];
 
 let rate: number | null = SCENARIO.defaultRate;
@@ -43,6 +50,7 @@ function showTicket(): void {
   ticketBox.innerHTML = ticket(current.calls[selected]!, current);
   earlier.disabled = selected === 0;
   later.disabled = selected === current.calls.length - 1;
+  nextRescued.disabled = current.total.rescued === 0;
 }
 
 async function choose(next: number | null, label: string): Promise<void> {
@@ -56,7 +64,7 @@ async function choose(next: number | null, label: string): Promise<void> {
   tally.innerHTML = tallyRows(current);
   showTicket();
   const { total } = current;
-  announce.textContent = `${label}: ${total.answered} answered, ${total.held} held, ${total.refused} refused.`;
+  announce.textContent = `${label}: ${total.answered} answered, ${total.rescued} of them on a later try, ${total.held} held, ${total.refused + total.failed} lost.`;
 }
 
 for (const button of rateButtons) {
@@ -76,16 +84,14 @@ later.addEventListener("click", () => {
   showTicket();
 });
 
-nextAway.addEventListener("click", () => {
-  const count = current.calls.length;
-  for (let step = 1; step <= count; step += 1) {
-    const call = current.calls[(selected + step) % count]!;
-    if (call.outcome !== "answered") {
-      selected = call.id;
-      break;
-    }
-  }
+/** Moves to the next call of a kind, going round to the start of the stream after the last one. */
+function skipTo(wanted: (call: Traced) => boolean): void {
+  const ahead = [...current.calls.slice(selected + 1), ...current.calls.slice(0, selected + 1)];
+  selected = ahead.find(wanted)?.id ?? selected;
   showTicket();
-});
+}
+
+nextAway.addEventListener("click", () => skipTo((call) => call.outcome !== "answered"));
+nextRescued.addEventListener("click", () => skipTo(rescued));
 
 showTicket();

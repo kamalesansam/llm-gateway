@@ -1,7 +1,8 @@
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { systemClock } from "../src/core/clock.ts";
-import { createGateway, type KeyConfig } from "../src/core/gateway.ts";
+import { createGateway, type GatewayEvent, type KeyConfig } from "../src/core/gateway.ts";
+import type { Provider } from "../src/core/provider.ts";
 import { simulated } from "../src/providers/simulated.ts";
 import { serve } from "../src/server.ts";
 
@@ -14,7 +15,7 @@ describe("HTTP server", () => {
     name: "Line A",
     models: ["atlas-large"],
     limit: { capacity: 100, refillPerSecond: 100 },
-    latency: { minMs: 300, maxMs: 900 },
+    latency: { minMs: 0, maxMs: 0 },
     seed: 3,
     clock: systemClock,
   });
@@ -60,5 +61,69 @@ describe("HTTP server", () => {
   it("refuses a call with no key", async () => {
     const response = await fetch(`${base}/v1/models`);
     expect(response.status).toBe(401);
+  });
+});
+
+describe("a caller that hangs up", () => {
+  it("stops the call to the provider, and is not sent on to the next one", async () => {
+    let fallbackCalls = 0;
+    let stopped = () => {};
+    const abandoned = new Promise<void>((resolve) => (stopped = resolve));
+    let arrived = () => {};
+    const reached = new Promise<void>((resolve) => (arrived = resolve));
+    const silent: Provider = {
+      name: "Silent",
+      models: ["atlas-large"],
+      complete: (_request, signal) =>
+        new Promise((resolve) => {
+          signal?.addEventListener("abort", () => {
+            resolve({ ok: false, status: 0, message: "abandoned", latencyMs: 0 });
+            stopped();
+          });
+          arrived();
+        }),
+    };
+    const fallback: Provider = {
+      name: "Fallback",
+      models: ["atlas-large"],
+      complete: () => {
+        fallbackCalls += 1;
+        return Promise.resolve({ ok: false, status: 500, message: "unused", latencyMs: 0 });
+      },
+    };
+    const keys = new Map<string, KeyConfig>([
+      ["test-key-gone", { name: "gone", limit: { capacity: 2, refillPerSecond: 1 } }],
+    ]);
+    let decided = (_event: GatewayEvent) => {};
+    const event = new Promise<GatewayEvent>((resolve) => (decided = resolve));
+    const server = serve(
+      createGateway({
+        keys,
+        providers: [silent, fallback],
+        clock: systemClock,
+        onEvent: (each) => decided(each),
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const hangUp = new AbortController();
+    const call = fetch(
+      `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/chat/completions`,
+      {
+        method: "POST",
+        headers: { authorization: "Bearer test-key-gone" },
+        body: JSON.stringify({
+          model: "atlas-large",
+          messages: [{ role: "user", content: "Hello" }],
+        }),
+        signal: hangUp.signal,
+      },
+    );
+    await reached;
+    hangUp.abort();
+    await expect(call).rejects.toThrow();
+    await abandoned;
+    expect((await event).tries).toHaveLength(1);
+    expect(fallbackCalls).toBe(0);
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 });

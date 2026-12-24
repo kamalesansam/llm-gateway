@@ -1,5 +1,6 @@
-import { featured, graphRows, proofRows, strip, tallyRows, ticket } from "./render.ts";
+import { featured, graphRows, proofRows, secondsText, strip, tallyRows, ticket } from "./render.ts";
 import { replayDirect, replayThroughGateway } from "./sim/replay.ts";
+import { steadyApps } from "./sim/results.ts";
 import { generateStream, SCENARIO } from "./sim/scenario.ts";
 
 /**
@@ -11,13 +12,7 @@ export async function siteSlots(): Promise<Record<string, string>> {
   const stream = generateStream();
   const direct = await replayDirect(stream);
   const through = await replayThroughGateway(stream, SCENARIO.defaultRate);
-  const steady = (["helpdesk", "search"] as const).map((caller) => ({
-    direct: direct.byCaller[caller],
-    through: through.byCaller[caller],
-  }));
-  const steadySent = steady.reduce((sum, app) => sum + app.direct.sent, 0);
-  const steadyRefused = steady.reduce((sum, app) => sum + app.direct.refused, 0);
-  const steadyAnswered = steady.reduce((sum, app) => sum + app.through.answered, 0);
+  const steady = { direct: steadyApps(direct.calls), through: steadyApps(through.calls) };
   const batch = {
     direct: direct.byCaller["nightly-batch"],
     through: through.byCaller["nightly-batch"],
@@ -25,14 +20,22 @@ export async function siteSlots(): Promise<Record<string, string>> {
 
   const claims: [string, boolean][] = [
     [
-      "with no gateway, the providers refuse some calls from the two steady apps",
-      steadyRefused > 0,
+      "with no gateway, the two steady apps lose calls to the burst and to failing providers",
+      steady.direct.refused > 0 && steady.direct.failed > 0,
     ],
     [
       "through the gateway, every call from the two steady apps is answered",
-      steadyAnswered === steadySent,
+      steady.through.answered === steady.through.sent,
     ],
-    ["through the gateway, no provider refuses a call", through.total.refused === 0],
+    ["some of those answers took a later try", steady.through.rescued > 0],
+    [
+      "the slowest answer comes sooner through the gateway",
+      steady.through.slowestMs < steady.direct.slowestMs,
+    ],
+    [
+      "through the gateway, no call is lost at a provider",
+      through.total.refused + through.total.failed === 0,
+    ],
     [
       "the batch job gets fewer answers through the gateway",
       batch.through.answered < batch.direct.answered,
@@ -52,8 +55,14 @@ export async function siteSlots(): Promise<Record<string, string>> {
     "provider-rate": String(SCENARIO.providerLimit.refillPerSecond),
     "burst-calls": String(SCENARIO.burst.calls),
     "burst-seconds": String((SCENARIO.burst.toMs - SCENARIO.burst.fromMs) / 1000),
-    "steady-sent": String(steadySent),
-    "steady-refused": String(steadyRefused),
+    "steady-sent": String(steady.direct.sent),
+    "steady-lost": String(steady.direct.refused + steady.direct.failed),
+    "steady-refused": String(steady.direct.refused),
+    "steady-failed": String(steady.direct.failed),
+    "steady-rescued": String(steady.through.rescued),
+    "slowest-direct": secondsText(steady.direct.slowestMs),
+    "slowest-through": secondsText(steady.through.slowestMs),
+    ...troubleSlots(),
     "batch-direct": String(batch.direct.answered),
     "batch-through": String(batch.through.answered),
     "batch-held": String(batch.through.held),
@@ -63,6 +72,18 @@ export async function siteSlots(): Promise<Record<string, string>> {
     strip: strip(through, selected),
     ticket: ticket(through.calls[selected]!, through),
   };
+}
+
+/** When each provider misbehaves, in whole seconds, for the caption. */
+function troubleSlots(): Record<string, string> {
+  return Object.fromEntries(
+    Object.values(SCENARIO.trouble)
+      .flat()
+      .flatMap(({ kind, fromMs, toMs }) => [
+        [`${kind}-from`, String(fromMs / 1000)],
+        [`${kind}-to`, String(toMs / 1000)],
+      ]),
+  );
 }
 
 /** Replaces every <!--slot:name--> in the page. A slot with no value fails the build. */

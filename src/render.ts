@@ -1,4 +1,4 @@
-import type { Replay, Tally, Traced } from "./sim/replay.ts";
+import { rescued, type Replay, type Tally, type Traced } from "./sim/replay.ts";
 import { CALLERS, LINES, SCENARIO, type CallerName } from "./sim/scenario.ts";
 
 /** HTML for every drawing on the page. The build writes it into index.html and the page reuses it. */
@@ -7,23 +7,29 @@ const WIDTH = SCENARIO.durationMs / 10;
 const HEIGHT = 32;
 const MID = 20;
 
-/** Where a tick sits: above the line (answered), short below it (turned away), or across it (held at the gate). */
-export type TickKind = "up" | "down" | "across";
+/**
+ * The shape of a tick: above the line (answered), the same in two pieces (answered on a later try),
+ * short below the line (refused or failed), or across it (held at the gate).
+ */
+export type TickKind = "up" | "broken" | "down" | "across";
 
 export interface Tick {
   readonly at: number;
   readonly kind: TickKind;
 }
 
-const SPAN: Record<TickKind, readonly [number, number]> = {
-  up: [3, MID],
-  down: [MID, 29],
-  across: [8, 28],
+const SPANS: Record<TickKind, readonly (readonly [number, number])[]> = {
+  up: [[3, MID]],
+  broken: [
+    [3, 8],
+    [14, MID],
+  ],
+  down: [[MID, 29]],
+  across: [[8, 28]],
 };
 
 function segment(tick: Tick): string {
-  const [from, to] = SPAN[tick.kind];
-  return `M${tick.at / 10} ${from}V${to}`;
+  return SPANS[tick.kind].map(([from, to]) => `M${tick.at / 10} ${from}V${to}`).join("");
 }
 
 /**
@@ -51,11 +57,35 @@ function row(name: string, count: string, ticks: readonly Tick[], label: string)
   return `<div class="row"><span class="row-name">${name}</span><span class="row-count num">${count}</span>${track(ticks, label)}</div>`;
 }
 
-/** A call as its tick: above the line when answered, across it when held, short below it when refused. */
+const lost = (tally: Tally) => tally.refused + tally.failed;
+
+/** A call as one tick, at its arrival. */
 const tickOf = (call: Traced): Tick => ({
   at: call.at,
-  kind: call.outcome === "answered" ? "up" : call.outcome === "held" ? "across" : "down",
+  kind: rescued(call)
+    ? "broken"
+    : call.outcome === "answered"
+      ? "up"
+      : call.outcome === "held"
+        ? "across"
+        : "down",
 });
+
+/** Every try one provider got, at the moment it got it. */
+function triesOn(line: string, replay: Replay): Tick[] {
+  return replay.calls.flatMap((call) =>
+    call.tries.flatMap((each, index): Tick[] =>
+      each.provider === line
+        ? [
+            {
+              at: each.at,
+              kind: each.outcome !== "answered" ? "down" : index === 0 ? "up" : "broken",
+            },
+          ]
+        : [],
+    ),
+  );
+}
 
 /** The hero's rows: the gate, then one row for each provider. */
 export function graphRows(replay: Replay): string {
@@ -69,21 +99,21 @@ export function graphRows(replay: Replay): string {
       : `${plural(held.length, "call", "calls")} held at the gate.`,
   );
   const lines = LINES.map((line) => {
-    const calls = replay.calls.filter((call) => call.line === line.name);
-    const answered = calls.filter((call) => call.outcome === "answered").length;
-    const refused = calls.length - answered;
+    const ticks = triesOn(line.name, replay);
+    const failed = ticks.filter((tick) => tick.kind === "down").length;
+    const answered = ticks.length - failed;
     return row(
       line.name,
-      `${answered} answered, ${refused} refused`,
-      calls.map(tickOf),
-      `${line.name}: ${plural(answered, "call", "calls")} answered and ${refused} refused.`,
+      `${answered} answered, ${failed} failed`,
+      ticks,
+      `${line.name}: ${plural(answered, "try", "tries")} answered and ${failed} refused or failed.`,
     );
   });
   return gate + lines.join("");
 }
 
 function cells(caller: string, tally: Tally): string {
-  return `<tr><th scope="row" data-quoted>${caller}</th><td>${tally.sent}</td><td>${tally.answered}</td><td>${tally.held}</td><td>${tally.refused}</td></tr>`;
+  return `<tr><th scope="row" data-quoted>${caller}</th><td>${tally.sent}</td><td>${tally.answered}</td><td>${tally.held}</td><td>${lost(tally)}</td></tr>`;
 }
 
 /** The body of the table under the graph: one row for each app. */
@@ -131,20 +161,55 @@ export function strip(replay: Replay, selected: number): string {
   );
 }
 
-const secondsText = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+export const secondsText = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 export function outcomeText(call: Traced): string {
   if (call.outcome === "held") return "Held at the gate";
+  if (rescued(call)) return `Answered on try ${call.tries.length}`;
   if (call.outcome === "answered") return `Answered by ${call.line}`;
-  return `Refused by ${call.line}`;
+  return call.outcome === "refused" ? `Refused by ${call.line}` : `Failed at ${call.line}`;
+}
+
+const TROUBLE = {
+  refused: "was over its limit",
+  failed: "failed",
+  "timed-out": `gave no answer in ${SCENARIO.policy.timeoutMs / 1000} s`,
+} as const;
+
+/** What the providers did with a call, one clause for each provider it was sent to. */
+function journey(call: Traced): string {
+  const clauses: string[] = [];
+  for (const { name } of LINES.toSorted(
+    (a, b) => firstTry(call, a.name) - firstTry(call, b.name),
+  )) {
+    const tries = call.tries.filter((each) => each.provider === name);
+    const last = tries.at(-1);
+    if (!last) continue;
+    const misses = tries.flatMap(({ outcome }) =>
+      outcome === "answered" ? [] : [TROUBLE[outcome]],
+    );
+    const kinds = [...new Set(misses)].join(", then ");
+    const what = kinds && misses.length > 1 && !kinds.includes(",") ? `${kinds} twice` : kinds;
+    const answered = last.outcome === "answered";
+    clauses.push(`${name} ${[what, answered ? "answered" : ""].filter(Boolean).join(", then ")}.`);
+  }
+  const end = call.outcome === "answered" ? "That took" : "No one answered. The app heard after";
+  return `${clauses.join(" ")} ${end} ${secondsText(call.latencyMs)}.`;
+}
+
+function firstTry(call: Traced, line: string): number {
+  const index = call.tries.findIndex((each) => each.provider === line);
+  return index === -1 ? Infinity : index;
 }
 
 /** The three steps of one call, in plain words, with the call's own numbers. */
 export function steps(call: Traced, replay: Replay): [string, string, string] {
   const reached =
     call.outcome === "answered"
-      ? `${call.model} runs on ${call.line}, which answered in ${call.latencyMs} ms.`
-      : `${call.model} runs on ${call.line}, which refused the call. Its own limit was spent.`;
+      ? `${call.model} runs on ${call.line}, which answered in ${secondsText(call.latencyMs)}.`
+      : call.outcome === "refused"
+        ? `${call.model} runs on ${call.line}, which refused the call. Its own limit was spent.`
+        : `${call.model} runs on ${call.line}, which failed. The app got an error.`;
   if (replay.rate === null) {
     return [
       `With no gateway, ${call.caller} calls the provider on the account every app shares.`,
@@ -164,7 +229,7 @@ export function steps(call: Traced, replay: Replay): [string, string, string] {
   return [
     first,
     `The bucket had a token to spend. After this call it held ${call.remaining}.`,
-    reached,
+    call.tries.length > 1 ? journey(call) : reached,
   ];
 }
 

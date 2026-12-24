@@ -38,7 +38,7 @@ Measured contrast:
 
 The primary button sits on the dark ground. The focus ring is the plain accent outline everywhere, since every control is on the dark ground.
 
-States are never told apart by colour. A call that was answered is a tick above its line, a call the provider refused is a short tick below it, and a call held at the gate is a tick on the gate's row.
+States are never told apart by colour. A call that was answered is a tick above its line, one answered on a later try is the same tick in two pieces, a try the provider refused or failed is a short tick below the line, and a call held at the gate is a tick across the gate's row.
 
 ## 3. Typography
 
@@ -78,14 +78,14 @@ The headline weight of 400 is the default shipped, waiting on the owner's yes.
 ## 4. Component stylings
 
 - **Primary button** ("Read the source", "Back to the gateway"): accent fill, `--on-accent` text, Overpass 600 at 16 px, 48 px tall, square. Hover `translateY(-1px)`, press `scale(0.98)`, 150 ms.
-- **Text button** (the three call pickers, the roadmap links): Overpass 600, no fill or border, underline on hover and focus, 44 px tall. A picker that does not apply is disabled and invisible and keeps its place.
+- **Text button** (the four call pickers, the roadmap links): Overpass 600, no fill or border, underline on hover and focus, 44 px tall. A picker that does not apply is disabled and invisible and keeps its place.
 - **Limit button** (four, one pressed): 48 px tall, a 2 px border in the quiet line, Overpass 400. Pressed: the border in the pale ground and weight 600. `aria-pressed` carries the state. Hover and press move as the primary button does.
-- **Track**: an SVG 32 px tall, as wide as its column, whose width is always the stream's 30 seconds. A rail in the quiet line at 20 of 32. Ticks are 1.5 px strokes in the pale ground that do not scale with the drawing: answered from 3 to 20, refused from 20 to 29, held from 8 to 28. A held call takes the held mark in every drawing, the proof included, so a short tick below the line always means a provider refused the call.
+- **Track**: an SVG 32 px tall, as wide as its column, whose width is always the stream's 30 seconds. A rail in the quiet line at 20 of 32. Ticks are 1.5 px strokes in the pale ground that do not scale with the drawing: answered from 3 to 20, answered on a later try from 3 to 8 and 14 to 20, refused or failed from 20 to 29, held from 8 to 28. A held call takes the held mark in every drawing, the proof included, so a short tick below the line always means trouble at a provider. In the hero a provider's row draws every try it got, at the moment it got it; in the proof an app's row draws every call once, at its arrival.
 - **Row**: a name (600), a count (tabular) and a track. Phone: name and count on one line, the track under them. Wide: name, track, count in one line.
-- **Legend**: the three tick shapes, each drawn on a short piece of rail so its place against the line can be read, each with its word.
+- **Legend**: the four tick shapes, each drawn on a short piece of rail so its place against the line can be read, each with its word.
 - **Tally table**: one row for each app; numbers right-aligned and tabular; rules in the quiet line; fixed column widths (30, 14, 22, 14 and 20 percent, by the longest header in each) so a change of limit moves nothing and two headers never touch at 360 px.
 - **Picker strip**: every call as a quiet tick and the chosen call as a 3 px stroke the full height.
-- **Ticket**: the pale ground, square, 24 px padding. Four facts as a `dl` with hairline rules in the dark, then three numbered steps. Each step holds three lines, so the ticket has the same height for every call.
+- **Ticket**: the pale ground, square, 24 px padding. Four facts as a `dl` with hairline rules in the dark, then three numbered steps. On a phone the first two steps hold three lines and the last holds four, since it may tell of two providers; from 600 px every step holds two. So the ticket has the same height for every call.
 - **Roadmap row**: the step, its state (600) and a text button to its issue or pull request.
 - **404**: the dark ground, the headline, one sentence, the primary button and a real picture of the page.
 
@@ -129,7 +129,7 @@ Tokens at a glance: ground `#10294a`, line work `#dde9f4`, accent `#f2941f` for 
 Prompts that work:
 
 1. "Add a row to the graph for a third provider, with the same track and the same tick shapes."
-2. "Add a state for a call that was retried: choose a tick shape, add it to the legend and to this file first."
+2. "Add a state for a call an open circuit breaker skipped: choose a tick shape, add it to the legend and to this file first."
 3. "Add a roadmap row for the new issue, in the same grid."
 
 Before handing off: `npm test`, `npm run build`, the control repo's `check_demo.py` at 390 and 1280 px, and every limit and every picker pressed once.

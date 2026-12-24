@@ -6,7 +6,12 @@ import { simulated } from "../src/providers/simulated.ts";
 
 const SECRET = "test-key-helpdesk";
 
-function setup(options: { providers?: (clock: ManualClock) => Provider[] } = {}) {
+function setup(
+  options: {
+    providers?: (clock: ManualClock) => Provider[];
+    routes?: ReadonlyMap<string, readonly string[]>;
+  } = {},
+) {
   const clock = new ManualClock();
   const events: GatewayEvent[] = [];
   const keys = new Map<string, KeyConfig>([
@@ -17,24 +22,40 @@ function setup(options: { providers?: (clock: ManualClock) => Provider[] } = {})
       name: "Line A",
       models: ["atlas-large"],
       limit: { capacity: 100, refillPerSecond: 100 },
-      latency: { minMs: 300, maxMs: 900 },
+      latency: { minMs: 0, maxMs: 0 },
       seed: 7,
       clock,
     }),
   ];
-  const gateway = createGateway({ keys, providers, clock, onEvent: (event) => events.push(event) });
+  const gateway = createGateway({
+    keys,
+    providers,
+    ...(options.routes ? { routes: options.routes } : {}),
+    policy: { triesPerProvider: 2, baseDelayMs: 100, maxDelayMs: 2000, timeoutMs: 1000 },
+    random: () => 0.5,
+    clock,
+    onEvent: (event) => events.push(event),
+  });
   const chat = (body: unknown, secret: string | null = SECRET) =>
-    gateway.handle(
-      new Request("http://gateway.test/v1/chat/completions", {
-        method: "POST",
-        headers: secret === null ? {} : { authorization: `Bearer ${secret}` },
-        body: typeof body === "string" ? body : JSON.stringify(body),
-      }),
+    clock.run(
+      gateway.handle(
+        new Request("http://gateway.test/v1/chat/completions", {
+          method: "POST",
+          headers: secret === null ? {} : { authorization: `Bearer ${secret}` },
+          body: typeof body === "string" ? body : JSON.stringify(body),
+        }),
+      ),
     );
   return { clock, events, gateway, chat };
 }
 
 const hello = { model: "atlas-large", messages: [{ role: "user", content: "Hello" }] };
+
+const ok: ProviderResult = {
+  ok: true,
+  latencyMs: 0,
+  body: { id: "x", object: "chat.completion", created: 0, model: "shared", choices: [] },
+};
 
 function fixed(name: string, models: string[], result: ProviderResult): Provider {
   return { name, models, complete: () => Promise.resolve(result) };
@@ -84,7 +105,7 @@ describe("gateway", () => {
       models: ["atlas-large"],
       complete: () => {
         calls += 1;
-        return Promise.resolve({ ok: false, status: 500, message: "down", latencyMs: 0 });
+        return Promise.resolve({ ok: false, status: 400, message: "bad request", latencyMs: 0 });
       },
     };
     const { chat } = setup({ providers: () => [counting] });
@@ -208,6 +229,62 @@ describe("gateway", () => {
     expect((await chat({ ...hello, model: "only-second" })).headers.get("x-gateway-provider")).toBe(
       "Second",
     );
+  });
+
+  it("falls back to the next provider, and says who answered and after how many tries", async () => {
+    const down = fixed("First", ["shared"], {
+      ok: false,
+      status: 503,
+      message: "First is down",
+      latencyMs: 0,
+    });
+    const { chat, events } = setup({ providers: () => [down, fixed("Second", ["shared"], ok)] });
+    const response = await chat({ ...hello, model: "shared" });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-gateway-provider")).toBe("Second");
+    expect(response.headers.get("x-gateway-tries")).toBe("3");
+    // One wait of half the 100 ms ceiling between the two tries at the first provider.
+    expect(events).toMatchObject([{ outcome: "answered", provider: "Second", latencyMs: 50 }]);
+    expect(events[0]?.tries.map((each) => [each.provider, each.outcome, each.at])).toEqual([
+      ["First", "failed", 0],
+      ["First", "failed", 50],
+      ["Second", "answered", 50],
+    ]);
+  });
+
+  it("takes one token from the key's bucket however many tries the call needs", async () => {
+    const down = fixed("First", ["shared"], {
+      ok: false,
+      status: 503,
+      message: "First is down",
+      latencyMs: 0,
+    });
+    const { chat, events } = setup({ providers: () => [down, fixed("Second", ["shared"], ok)] });
+    await chat({ ...hello, model: "shared" });
+    expect(events[0]?.remaining).toBe(1);
+  });
+
+  it("follows a model's own route, and refuses to start with one that cannot work", async () => {
+    const providers = () => [fixed("First", ["shared"], ok), fixed("Second", ["shared"], ok)];
+    const { chat } = setup({ providers, routes: new Map([["shared", ["Second", "First"]]]) });
+    expect((await chat({ ...hello, model: "shared" })).headers.get("x-gateway-provider")).toBe(
+      "Second",
+    );
+    expect(() => setup({ providers, routes: new Map([["shared", ["Third"]]]) })).toThrow(/Third/);
+    expect(() => setup({ providers, routes: new Map([["other", ["First"]]]) })).toThrow(/other/);
+  });
+
+  it("answers 504 when no provider answers in time", async () => {
+    const silent: Provider = {
+      name: "Silent",
+      models: ["atlas-large"],
+      complete: () => new Promise(() => {}),
+    };
+    const { chat, events } = setup({ providers: () => [silent] });
+    const response = await chat(hello);
+    expect(response.status).toBe(504);
+    expect(await response.json()).toMatchObject({ error: { code: "upstream_timed_out" } });
+    expect(events).toMatchObject([{ outcome: "failed", latencyMs: 1000 }]);
   });
 
   it("lists every model once, and answers the health check without a key", async () => {

@@ -317,6 +317,11 @@ figcaption {
   counter-increment: step;
 }
 
+/* The last step may tell of two providers, which takes a fourth line on a phone. */
+.ticket li:last-child {
+  min-height: calc(4 * var(--lh-prose) * var(--fs-prose));
+}
+
 .ticket li::before {
   content: counter(step);
   font-weight: 600;
@@ -355,6 +360,12 @@ footer {
 @media (min-width: 600px) {
   .rates {
     grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* On the ticket's full measure no step runs past two lines. */
+  .ticket li,
+  .ticket li:last-child {
+    min-height: calc(2 * var(--lh-prose) * var(--fs-prose));
   }
 }
 
