@@ -61,6 +61,7 @@ h3 {
   max-width: var(--measure-prose);
   font-size: var(--fs-standfirst);
   line-height: var(--lh-standfirst);
+  text-wrap: pretty;
 }
 
 .small,
@@ -148,9 +149,12 @@ figcaption {
 
 /* The inner labels are centred on their own second, so they sit under the ticks they name. */
 .axis {
+  --from: 0px;
+  --to: 0px;
   display: flex;
   justify-content: space-between;
   position: relative;
+  padding: 0 var(--to) 0 var(--from);
 }
 
 .axis .at-10,
@@ -161,11 +165,11 @@ figcaption {
 }
 
 .axis .at-10 {
-  left: calc(100% / 3);
+  left: calc(var(--from) + (100% - var(--from) - var(--to)) / 3);
 }
 
 .axis .at-20 {
-  left: calc(200% / 3);
+  left: calc(var(--from) + (100% - var(--from) - var(--to)) * 2 / 3);
 }
 
 .legend {
@@ -271,6 +275,43 @@ figcaption {
   gap: var(--s5);
 }
 
+/* The picker: a native slider laid over the drawing. The drawing's strong tick is its handle. */
+.slider {
+  display: grid;
+  align-items: center;
+}
+
+.slider > * {
+  grid-area: 1 / 1;
+}
+
+.slider input {
+  width: 100%;
+  height: var(--control);
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.slider input::-webkit-slider-thumb {
+  width: var(--tick-strong);
+  height: var(--control);
+  appearance: none;
+}
+
+.slider input::-moz-range-thumb {
+  width: var(--tick-strong);
+  height: var(--control);
+  border: 0;
+  background: none;
+}
+
+.slider input::-moz-range-track {
+  background: none;
+}
+
 /* The ticket: the one pale object on the page. Nothing on it is amber and nothing on it takes focus. */
 .links {
   display: flex;
@@ -292,7 +333,7 @@ figcaption {
 
 .ticket dl div {
   display: grid;
-  grid-template-columns: 6rem 1fr;
+  grid-template-columns: var(--term-w) 1fr;
   gap: var(--s3);
   padding: var(--s2) 0;
   border-bottom: var(--hairline) solid var(--fg);
@@ -372,7 +413,7 @@ footer {
 /* Wide: the name and the count move to the left of each track, so the tracks grow longer. */
 @media (min-width: 960px) and (min-height: 600px) {
   .row {
-    grid-template-columns: var(--name-w) 1fr 11rem;
+    grid-template-columns: var(--name-w) 1fr var(--count-w);
     align-items: center;
   }
 
@@ -383,13 +424,25 @@ footer {
 
   .row-count {
     grid-column: 3;
-    text-align: right;
   }
 
-  .axis,
+  /* The source link sits across from the standfirst, so the graph stays on the first screen. */
+  .hero .copy {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .hero h1 {
+    grid-column: 1 / -1;
+  }
+
+  .axis {
+    --from: calc(var(--name-w) + var(--s3));
+    --to: calc(var(--count-w) + var(--s3));
+  }
+
   .picker {
-    margin-left: calc(var(--name-w) + var(--s3));
-    margin-right: calc(11rem + var(--s3));
+    padding: 0 calc(var(--count-w) + var(--s3)) 0 calc(var(--name-w) + var(--s3));
   }
 
   .legend {

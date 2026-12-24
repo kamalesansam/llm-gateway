@@ -156,7 +156,7 @@ export function strip(replay: Replay, selected: number): string {
   const all = replay.calls.map((call) => `M${call.at / 10} 12V28`).join("");
   const chosen = replay.calls[selected]!;
   return (
-    `<svg class="track strip" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" role="img" aria-label="Call ${selected + 1} of ${replay.calls.length} on the time axis.">` +
+    `<svg class="track strip" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" aria-hidden="true">` +
     `<path class="quiet" d="${all}"/><path class="chosen" d="M${chosen.at / 10} 2V30"/></svg>`
   );
 }
@@ -233,10 +233,14 @@ export function steps(call: Traced, replay: Replay): [string, string, string] {
   ];
 }
 
+/** Which call this is, for the ticket and for the slider that picks it. */
+export const callText = (call: Traced, replay: Replay): string =>
+  `${call.id + 1} of ${replay.calls.length}, at ${secondsText(call.at)}`;
+
 /** One call printed as a ticket: four facts, then the three steps. */
 export function ticket(call: Traced, replay: Replay): string {
   const facts: [string, string, boolean][] = [
-    ["Call", `${call.id + 1} of ${replay.calls.length}, at ${secondsText(call.at)}`, false],
+    ["Call", callText(call, replay), false],
     ["From", call.caller, true],
     ["Asked for", call.model, true],
     ["Outcome", outcomeText(call), false],

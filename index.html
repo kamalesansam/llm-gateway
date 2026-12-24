@@ -35,6 +35,9 @@
             llm-gateway sits between your apps and the language models they call. A burst from one app is stopped at
             the gate. A call that meets a failing provider is sent again, or sent to another.
           </p>
+          <div class="links">
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway">Source on GitHub</a>
+          </div>
         </div>
 
         <figure class="graph">
@@ -132,10 +135,13 @@
       <section class="how" aria-labelledby="how-title">
         <div class="copy">
           <h2 id="how-title">One call, step by step</h2>
-          <p>Pick any call from the stream. Its ticket shows what the gateway did with it at the limit chosen above.</p>
+          <p>Drag along the stream to pick a call. Its ticket shows what the gateway did with it at the limit chosen above.</p>
         </div>
         <div class="picker">
-          <div id="strip"><!--slot:strip--></div>
+          <div class="slider">
+            <div id="strip"><!--slot:strip--></div>
+            <input type="range" id="pick" min="0" max="<!--slot:duration-->" step="100" value="<!--slot:picked-at-->" aria-label="Call" aria-valuetext="<!--slot:picked-text-->" />
+          </div>
           <div class="links">
             <button type="button" class="textbtn" id="earlier">Earlier call</button>
             <button type="button" class="textbtn" id="later">Later call</button>
