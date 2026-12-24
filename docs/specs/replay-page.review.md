@@ -125,3 +125,101 @@ Verdict: PASS
 - The picture on the 404 page (`shot.avif`, `shot.webp`) was not retaken: its bytes are the same as in round 1, so it shows the old legend without rails.
 - In the pair "nightly-batch, Gateway" the 73 held strokes are dense enough to merge into blocks at 390 px. They still read as crossing the line, which the refused ticks never do.
 - Carried over from round 1 and still true: focus is lost when "Earlier call" or "Later call" hides itself under a keyboard user; with JavaScript off the buttons do nothing; the wide layout's `margin-left`, `margin-right`, `11rem` and `6rem` are not named tokens (rule 19); the new table column percentages are not in DESIGN.md either; the count column floats right of the tracks at 1280 px; the standfirst ends on "through." alone at 390 and 1280 px; reaching a late call takes many presses; the first screen has no link to the source; `robots.txt` sits under the repository path.
+
+## Round 3, 2026-12-24
+
+Tested on the local preview of the branch build with Playwright (Chromium) at 360, 390, 768 and 1280 px. Every limit pressed, all 166 calls walked at each of the four limits at all four widths and each ticket compared with a separate run of the replay code, the four pickers, the keyboard, reduced motion, JavaScript off, and the 404 page. The project's behaviour probe passes 201 of 201 checks at 360, 390 and 1280 px.
+
+### Checklist
+
+- A1 FAIL: rule 44, two statements on the page are not true (see A4). No other breach of rules 1 to 45 found.
+- A2 PASS: computed colours are only `#10294a`, `#dde9f4`, `#f2941f` and the quiet line's mix; the new tick uses the pale ground.
+- A3 PASS: three faces loaded, headlines at 400 (pending with the owner), sentence case, tabular counts, nothing under 14 px. Table headers keep at least 8.2 px between them at 360 px with the new "Lost" column.
+- A4 FAIL: (a) the provider rows call every missed try "failed". With no gateway they read "37 failed" and "37 failed", but 67 of those 74 were refusals over the limit and 7 were failures, which is what the proof and `results/replay.json` say. At 5 a second "86 failed" is 76 refusals and 10 failures. (b) The standfirst says a burst "waits at the gate". Nothing waits: the gateway answers 429 at once, and the page's own ticket says so.
+- A5 PASS: the gateway's own code runs in the page, and every tick drawn matches a try or a call in the replay.
+- B1 PASS: 390 and 1280 px screenshots are in `docs/specs/screenshots/` and match the live page; own screenshots taken at four widths.
+- B2 PASS: no sideways scroll at 360, 390, 768 or 1280 px, 16 px gutters, every control 44 px or taller.
+- B3 PASS: https links only, no storage, complete without its script.
+- B4 PASS: no viewport height on the main page, `100svh` on the 404 page, none animated.
+- C1 PASS: the script is 29,389 bytes gzipped against the spec's 40 KB.
+- C2 PASS: no images on the main page; the 404 picture is 37,539 bytes in AVIF and 68,662 in WebP, under the 70 KB line.
+- C3 PASS: 67 load animations, opacity only; transitions are transform only.
+- C4 PASS: as reported by the builder, not run here: Lighthouse mobile performance 100, largest paint 0.8 s, layout shift 0.003.
+- D1 PASS: the load drawing ends at 3,970 ms; with JavaScript off the finished page is pixel-identical at 390 px.
+- D2 PASS: 0 animations under reduced motion, with the finished graph there.
+- D3 PASS: all four limits redraw the graph, table, ticket and status line, in 16 ms here and 53 ms with the processor slowed four times. "Next call sent again" is disabled and invisible with no gateway, keeps its 44 px place and is skipped by Tab.
+- D4 PASS: hover and press only on buttons and links.
+- E1 FAIL: the two findings under A4 are open.
+- E2 FAIL: critique of the 390 px screenshot: the hierarchy holds and the proof is clearer than before, but the provider counts do not say they count tries, so "86 failed" sits above a table with 28 lost and nothing explains the gap.
+- E3 PASS: headings in order, captioned table, every drawing labelled, `aria-pressed` on the limits, and a 2 px amber outline on every control reached by Tab.
+- E4 PASS: the page writes no data and sends no request after load.
+- F1 FAIL: criterion 2 is not met.
+- F2 PASS: no TODO, placeholder or commented-out code.
+- G PASS: the 404 page shows the new first screen with alt text; titles, descriptions, icons, manifest, `robots.txt`, `sitemap.xml` and a 1200 by 630 share image are all served; pull requests 8 and 12 and issues 3 to 7 exist.
+
+### Acceptance criteria
+
+- 1 PASS: at 390 by 844 the first screen holds the headline, the standfirst, the whole graph and its legend; no sideways scroll at 360 px.
+- 2 FAIL: the figures in the caption, the proof, the table at all four limits and all 664 tickets match the replay. The word "failed" beside the provider counts does not match the file's use of it.
+- 3 PASS: page height stays 5189, 5049, 4439 and 4427 px at 360, 390, 768 and 1280 px through every press and every call.
+- 4 PASS: all four pickers move the call; the ticket is 553 px at 360 and 390, 457 at 768 and 466 at 1280 for every call at every limit.
+- 5 PASS: whole above the line, in two pieces above it, short below it and across it are four shapes that need no colour. In the proof at 390 px all 13 broken ticks stand clear. In the hero most do; see the notes.
+- 6 PASS: ends at 3,970 ms, opacity only, absent under reduced motion.
+- 7 PASS: every control 44 px or taller, reached by Tab in page order, with the amber outline.
+- 8 PASS: as reported by the builder: performance 100, layout shift 0.003.
+- 9 PASS: see "Told apart".
+
+### Reviewer's own lines
+
+- Told apart: yes. No sibling is dark blue throughout, reads along a time axis or draws with ticks, and the broken tick makes the drawing more its own. The dark search page is still the nearest and shares only a pale serif headline on a dark ground.
+- Refined: yes. The light Scotch modern headings are unchanged, the fourth mark is as fine as the other three, and the longer standfirst and caption stay quiet beside them.
+
+Verdict: FAIL
+
+1. Stop calling refusals failures in the provider rows. Replace "{n} answered, {n} failed" with wording that is true at every limit and says it counts tries, for example "41 of 51 tries answered". That measures 156 px at its longest and fits the 176 px count column. Change the spec's string with it, then retake the screenshots, the 404 picture and the share image. Unblocks A1, A4, E1, E2, F1, criterion 2.
+2. Stop saying the burst waits. In the standfirst, replace "A burst from one app waits at the gate." with a sentence that is true of a 429, for example "A burst from one app is stopped at the gate." Change the spec's string and the same pictures. Unblocks A1, A4, E1. Rounds 1 and 2 passed the older form of this sentence; that was a miss.
+
+### Notes, not failed
+
+- In the hero at 390 px and the default limit, 5 of the 13 broken ticks touch or nearly touch a whole one. The one on Line A at about 4.5 s is mostly covered and reads as a notch. The proof shows the same calls clearly.
+- Two limits pressed within about 16 ms can end on the first one pressed, because the replay that finishes last is the one drawn. A script can do it; a hand is unlikely to.
+- The share image cuts through the legend at its lower edge.
+- The standfirst ends on "another." alone at 768 px.
+- The spec still says "three buttons" under "Decisions taken"; there are four pickers.
+- Open in issue 9 and unchanged: focus lost when a picker hides itself, many presses to reach a late call, the unnamed 11rem and 6rem columns, the count column's distance at 1280 px, no source link on the first screen, and the batch job's held strokes merging at 390 px.
+
+## Round 4, 2026-12-24
+
+A short round on the rebuilt local preview, at 360, 390, 768 and 1280 px: the two failures from round 3, the spec's strings, the retaken pictures and whatever sits beside them. The behaviour probe passes 201 of 201 checks at 360, 390 and 1280 px. Lines not named here stand as graded in round 3.
+
+### Round 3 failures
+
+- 1 CLOSED: the provider rows now read "{answered} of {tries} tries answered", and every pair is right at every limit: 35 of 45 and 39 of 45 at 1 a second, 41 of 51 and 52 of 61 at 2, 47 of 133 and 54 of 130 at 5, 41 of 78 and 51 of 88 with no gateway. The unit is said, so the rows no longer clash with "Lost". No count overflows its column at any width.
+- 2 CLOSED: the standfirst says "A burst from one app is stopped at the gate.", which is what a 429 does.
+
+### Lines graded again
+
+- A1 PASS: both rule 44 breaches are gone and the new strings break no other rule.
+- A4 PASS: both sentences are true, and the spec carries the same strings.
+- B1 PASS: the 390 and 1280 px screenshots, the 404 picture and the share image all show the new words.
+- B2 PASS: no sideways scroll at the four widths.
+- C1 PASS: the script is 29,393 bytes gzipped.
+- C2 PASS: the 404 picture is 37,291 bytes in AVIF and 69,364 in WebP, under the 70 KB line.
+- D3 PASS: page height stays 5216, 5049, 4439 and 4427 px at 360, 390, 768 and 1280 px through every limit.
+- E1 PASS: no finding from round 3 is left open.
+- E2 PASS: at 390 px the longer counts sit on one line with their row names, with room between them.
+- F1 PASS: criterion 2 is met, and the other eight stand.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged from round 3.
+- Refined: yes. The counts are longer and still quiet.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- At 360 px the standfirst now takes a sixth line and ends on "another." alone.
+- The spec still says "three buttons" under "Decisions taken"; there are four.
+- The share image still cuts through the legend at its lower edge.
+- The other notes of round 3 and the items of issue 9 stand.

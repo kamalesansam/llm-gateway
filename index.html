@@ -6,13 +6,13 @@
     <title>llm-gateway: one busy app cannot crowd out the rest</title>
     <meta
       name="description"
-      content="An LLM gateway that gives every app its own rate limit, so a burst from one waits at the gate while the others still get answers. Replayed live in the page."
+      content="An LLM gateway that gives every app its own rate limit, and sends a call to another provider when one fails. Replayed live in the page."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="llm-gateway: one busy app cannot crowd out the rest" />
     <meta
       property="og:description"
-      content="An LLM gateway that gives every app its own rate limit. A generated stream of calls is replayed in the page, with and without it."
+      content="An LLM gateway with a rate limit for every app, retries and a fallback provider. A generated stream of calls is replayed in the page, with and without it."
     />
     <meta property="og:url" content="https://kamalesansam.github.io/llm-gateway/" />
     <meta property="og:image" content="https://kamalesansam.github.io/llm-gateway/og.png" />
@@ -32,21 +32,23 @@
         <div class="copy">
           <h1 id="promise"><span class="keep">One app floods.</span> <span class="keep">The others still get answers.</span></h1>
           <p class="standfirst">
-            llm-gateway sits between your apps and the language models they call. Each app gets its own allowance, so
-            a burst from one waits at the gate and the rest go through.
+            llm-gateway sits between your apps and the language models they call. A burst from one app is stopped at
+            the gate. A call that meets a failing provider is sent again, or sent to another.
           </p>
         </div>
 
         <figure class="graph">
           <figcaption>
             <!--slot:calls--> generated calls over <!--slot:seconds--> seconds, from three apps to two simulated
-            providers. Time runs left to right.
+            providers. Time runs left to right. By script, Line B is slow from <span class="nowrap"><!--slot:slow-from--> to <!--slot:slow-to--> s</span>, Line A is down from <span class="nowrap"><!--slot:down-from--> to <!--slot:down-to--> s</span>, and Line B fails
+            calls at random from <span class="nowrap"><!--slot:flaky-from--> to <!--slot:flaky-to--> s</span>.
           </figcaption>
           <div class="rows draws" id="graph-rows"><!--slot:graph--></div>
           <div class="axis num" aria-hidden="true"><span>0 s</span><span class="at-10">10 s</span><span class="at-20">20 s</span><span>30 s</span></div>
           <ul class="legend">
             <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 3V20" /></svg>Answered</li>
-            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 20V29" /></svg>Refused by the provider</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 3V8M6 14V20" /></svg>Answered on a later try</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 20V29" /></svg>Refused or failed</li>
             <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 8V28" /></svg>Held at the gate</li>
           </ul>
         </figure>
@@ -72,7 +74,7 @@
               <th scope="col">Sent</th>
               <th scope="col">Answered</th>
               <th scope="col">Held</th>
-              <th scope="col">Refused</th>
+              <th scope="col">Lost</th>
             </tr>
           </thead>
           <tbody id="tally-rows">
@@ -85,9 +87,14 @@
         <div class="copy">
           <h2 id="proof-title">The same calls, with and without the gateway</h2>
           <p>
-            Sent straight to the providers, the two steady apps lose <!--slot:steady-refused--> of their
-            <!--slot:steady-sent--> calls while the batch job runs. Through the gateway, at
-            <!--slot:default-rate--> calls a second for each app, they lose none.
+            Sent straight to the providers, the two steady apps lose <!--slot:steady-lost--> of their
+            <!--slot:steady-sent--> calls: <!--slot:steady-refused--> to the batch job's burst and
+            <!--slot:steady-failed--> to failing providers. Through the gateway, at <!--slot:default-rate--> calls a
+            second for each app, they lose none.
+          </p>
+          <p>
+            Of the gateway's answers to them, <!--slot:steady-rescued--> took a later try. The slowest came after
+            <!--slot:slowest-through-->, where the slowest with no gateway took <!--slot:slowest-direct-->.
           </p>
         </div>
         <div class="pairs"><!--slot:proof--></div>
@@ -100,7 +107,8 @@
             Every figure comes from one command, <span class="nowrap">npm run replay</span>, which rebuilds the stream
             from seed <!--slot:seed--> and writes results/replay.json. A test fails if that file and the code disagree.
             The calls are generated and the providers are simulated: each provider allows
-            <!--slot:provider-rate--> calls a second across all apps.
+            <!--slot:provider-rate--> calls a second across all apps, and its bad spells are scripted. With no gateway,
+            each call is tried once.
           </p>
         </div>
       </section>
@@ -114,8 +122,9 @@
             desk gets an error.
           </p>
           <p>
-            A gateway gives each app a key and each key its own allowance. The busy job is told how long to wait. The
-            other apps never notice.
+            Providers have bad minutes too. They slow down, drop calls or go dark, and every app that calls them does
+            the same. A gateway handles both in one place: each app has its own allowance, and a call that fails goes
+            to a provider that works.
           </p>
         </div>
       </section>
@@ -131,6 +140,7 @@
             <button type="button" class="textbtn" id="earlier">Earlier call</button>
             <button type="button" class="textbtn" id="later">Later call</button>
             <button type="button" class="textbtn" id="next-away">Next call turned away</button>
+            <button type="button" class="textbtn" id="next-rescued">Next call sent again</button>
           </div>
         </div>
         <div class="ticket on-page" id="ticket" aria-live="polite"><!--slot:ticket--></div>
@@ -149,8 +159,8 @@
           </li>
           <li>
             <span class="step">Retries, timeouts and a second provider to fall back on</span>
-            <span class="state">Next</span>
-            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/2">Issue 2</a>
+            <span class="state">Shipped</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/pull/12">Pull request 12</a>
           </li>
           <li>
             <span class="step">A circuit breaker for each provider</span>

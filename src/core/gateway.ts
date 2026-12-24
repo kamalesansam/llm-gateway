@@ -1,6 +1,7 @@
 import type { Clock } from "./clock.ts";
 import { RateLimiter } from "./limiter.ts";
 import type { Provider } from "./provider.ts";
+import { checkPolicy, DEFAULT_POLICY, route, type RetryPolicy, type Try } from "./route.ts";
 import { chatRequestSchema, errorBody } from "./schema.ts";
 import type { BucketConfig } from "./token-bucket.ts";
 
@@ -13,8 +14,13 @@ export interface KeyConfig {
 export interface GatewayConfig {
   /** Gateway keys, by the secret a caller sends as its bearer token. */
   readonly keys: ReadonlyMap<string, KeyConfig>;
-  /** In priority order. A model is served by the first provider that lists it. */
+  /** In priority order: a model goes to the first provider that lists it, and falls back to the next. */
   readonly providers: readonly Provider[];
+  /** For a model that needs another order: its provider names, first choice first. */
+  readonly routes?: ReadonlyMap<string, readonly string[]>;
+  readonly policy?: RetryPolicy;
+  /** The source of the jitter. Math.random unless a test or the replay needs the same run twice. */
+  readonly random?: () => number;
   readonly clock: Clock;
   /** Called once for every call that carried a known key, after it is decided. */
   readonly onEvent?: (event: GatewayEvent) => void;
@@ -32,10 +38,14 @@ export interface GatewayEvent {
   readonly model: string | null;
   readonly outcome: Outcome;
   readonly status: number;
+  /** The provider that answered, or the last one tried. Null when the call never left the gateway. */
   readonly provider: string | null;
+  /** Every time the call was sent to a provider, in order. */
+  readonly tries: readonly Try[];
   /** Tokens left in the key's bucket after this call. */
   readonly remaining: number;
   readonly retryAfterMs: number;
+  /** From the call's arrival to the gateway's answer, waits between tries included. */
   readonly latencyMs: number;
 }
 
@@ -61,8 +71,16 @@ function bearer(request: Request): string | null {
 
 export function createGateway(config: GatewayConfig): Gateway {
   const limiter = new RateLimiter(config.clock);
-  const providerFor = (model: string) =>
-    config.providers.find((provider) => provider.models.includes(model));
+  const policy = config.policy ?? DEFAULT_POLICY;
+  checkPolicy(policy);
+  const routes = new Map(
+    [...(config.routes ?? [])].map(([model, names]) => [
+      model,
+      names.map((name) => namedProvider(config.providers, name, model)),
+    ]),
+  );
+  const providersFor = (model: string) =>
+    routes.get(model) ?? config.providers.filter((provider) => provider.models.includes(model));
 
   async function chat(request: Request, secret: string, key: KeyConfig): Promise<Response> {
     const at = config.clock.now();
@@ -81,6 +99,7 @@ export function createGateway(config: GatewayConfig): Gateway {
         outcome: "held",
         status: 429,
         provider: null,
+        tries: [],
         retryAfterMs: taken.retryAfterMs,
         latencyMs: 0,
       });
@@ -102,7 +121,15 @@ export function createGateway(config: GatewayConfig): Gateway {
       param: string | null,
       model: string | null,
     ) => {
-      emit({ model, outcome: "rejected", status, provider: null, retryAfterMs: 0, latencyMs: 0 });
+      emit({
+        model,
+        outcome: "rejected",
+        status,
+        provider: null,
+        tries: [],
+        retryAfterMs: 0,
+        latencyMs: 0,
+      });
       return json(status, errorBody(message, "invalid_request_error", code, param), limitHeaders);
     };
 
@@ -134,8 +161,8 @@ export function createGateway(config: GatewayConfig): Gateway {
         body.model,
       );
     }
-    const provider = providerFor(body.model);
-    if (!provider) {
+    const providers = providersFor(body.model);
+    if (providers.length === 0) {
       return rejected(
         404,
         `The model ${body.model} does not exist.`,
@@ -145,47 +172,52 @@ export function createGateway(config: GatewayConfig): Gateway {
       );
     }
 
-    const result = await provider.complete(body, request.signal);
-    const routeHeaders = { ...limitHeaders, "x-gateway-provider": provider.name };
-    if (result.ok) {
+    const { result, tries } = await route(providers, body, {
+      clock: config.clock,
+      policy,
+      random: config.random ?? Math.random,
+      signal: request.signal,
+    });
+    const provider = tries.at(-1)!.provider;
+    const wait = result.ok ? 0 : (result.retryAfterMs ?? 0);
+    const finish = (outcome: Outcome, status: number, answer: unknown, extra = {}) => {
       emit({
         model: body.model,
-        outcome: "answered",
-        status: 200,
-        provider: provider.name,
-        retryAfterMs: 0,
-        latencyMs: result.latencyMs,
-      });
-      return json(200, result.body, routeHeaders);
-    }
-    if (result.status === 429) {
-      const wait = result.retryAfterMs ?? 0;
-      emit({
-        model: body.model,
-        outcome: "refused",
-        status: 429,
-        provider: provider.name,
+        outcome,
+        status,
+        provider,
+        tries,
         retryAfterMs: wait,
-        latencyMs: result.latencyMs,
+        latencyMs: config.clock.now() - at,
       });
-      return json(
+      return json(status, answer, {
+        ...limitHeaders,
+        "x-gateway-provider": provider,
+        "x-gateway-tries": String(tries.length),
+        ...extra,
+      });
+    };
+    if (result.ok) return finish("answered", 200, result.body);
+    const retryAfter = wait > 0 ? { "retry-after": seconds(wait) } : {};
+    if (result.status === 429) {
+      return finish(
+        "refused",
         429,
         errorBody(result.message, "upstream_rate_limit_error", "upstream_rate_limited"),
-        {
-          ...routeHeaders,
-          ...(result.retryAfterMs === undefined ? {} : { "retry-after": seconds(wait) }),
-        },
+        retryAfter,
       );
     }
-    emit({
-      model: body.model,
-      outcome: "failed",
-      status: 502,
-      provider: provider.name,
-      retryAfterMs: 0,
-      latencyMs: result.latencyMs,
-    });
-    return json(502, errorBody(result.message, "upstream_error", "upstream_failed"), routeHeaders);
+    const timedOut = tries.at(-1)!.outcome === "timed-out";
+    return finish(
+      "failed",
+      timedOut ? 504 : 502,
+      errorBody(
+        result.message,
+        "upstream_error",
+        timedOut ? "upstream_timed_out" : "upstream_failed",
+      ),
+      retryAfter,
+    );
   }
 
   return {
@@ -228,6 +260,13 @@ export function createGateway(config: GatewayConfig): Gateway {
       return chat(request, secret, key);
     },
   };
+}
+
+function namedProvider(providers: readonly Provider[], name: string, model: string): Provider {
+  const found = providers.find((provider) => provider.name === name);
+  if (!found?.models.includes(model))
+    throw new RangeError(`the route for ${model} names ${name}, which does not serve it`);
+  return found;
 }
 
 function methodNotAllowed(allow: string): Response {

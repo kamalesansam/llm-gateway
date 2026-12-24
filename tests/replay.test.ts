@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { replayDirect, replayThroughGateway } from "../src/sim/replay.ts";
-import { buildResults } from "../src/sim/results.ts";
-import { generateStream, SCENARIO } from "../src/sim/scenario.ts";
+import { buildResults, steadyApps } from "../src/sim/results.ts";
+import { generateStream, LINES, SCENARIO } from "../src/sim/scenario.ts";
 
 describe("generated stream", () => {
   it("is the same on every run", () => {
@@ -17,6 +17,11 @@ describe("generated stream", () => {
       expect(call.at).toBeLessThan(SCENARIO.durationMs);
       if (index > 0) expect(call.at).toBeGreaterThanOrEqual(stream[index - 1]!.at);
     });
+  });
+
+  it("never has one app send two calls in the same millisecond", () => {
+    const stream = generateStream();
+    expect(new Set(stream.map((call) => `${call.caller} ${call.at}`)).size).toBe(stream.length);
   });
 
   it("holds the burst the scenario describes", () => {
@@ -37,7 +42,8 @@ describe("replay", () => {
       await replayThroughGateway(stream, SCENARIO.defaultRate),
     ]) {
       expect(replay.calls.map((call) => call.id)).toEqual(stream.map((call) => call.id));
-      expect(replay.total.answered + replay.total.held + replay.total.refused).toBe(stream.length);
+      const { answered, held, refused, failed } = replay.total;
+      expect(answered + held + refused + failed).toBe(stream.length);
     }
   });
 
@@ -45,7 +51,27 @@ describe("replay", () => {
     const stream = generateStream();
     expect((await replayDirect(stream)).total.held).toBe(0);
     const through = await replayThroughGateway(stream, SCENARIO.defaultRate);
-    for (const call of through.calls) expect(call.line === null).toBe(call.outcome === "held");
+    for (const call of through.calls) {
+      expect(call.line === null).toBe(call.outcome === "held");
+      expect(call.tries.length === 0).toBe(call.outcome === "held");
+    }
+  });
+
+  it("abandons a slow try, retries a failed one, and sends no call again after its answer", async () => {
+    const through = await replayThroughGateway(generateStream(), SCENARIO.defaultRate);
+    const tries = through.calls.flatMap((call) => call.tries);
+    expect(tries.some((each) => each.outcome === "timed-out")).toBe(true);
+    expect(tries.some((each) => each.outcome === "failed")).toBe(true);
+    for (const call of through.calls) {
+      const answers = call.tries.map((each) => each.outcome === "answered");
+      expect(answers.slice(0, -1)).not.toContain(true);
+      expect(call.tries.length).toBeLessThanOrEqual(
+        SCENARIO.policy.triesPerProvider * LINES.length,
+      );
+    }
+    const inBurst = (at: number) => at >= SCENARIO.burst.fromMs && at < SCENARIO.burst.toMs;
+    for (const call of through.calls.filter((each) => inBurst(each.at)))
+      expect(call.tries.length).toBeLessThanOrEqual(1);
   });
 
   it("never lets a key pass more calls than its bucket allows", async () => {
@@ -66,12 +92,15 @@ describe("replay", () => {
     const through = await replayThroughGateway(stream, SCENARIO.defaultRate);
     for (const caller of ["helpdesk", "search"] as const) {
       expect(direct.byCaller[caller].refused).toBeGreaterThan(0);
+      expect(direct.byCaller[caller].failed).toBeGreaterThan(0);
+      expect(through.byCaller[caller].rescued).toBeGreaterThan(0);
       expect(through.byCaller[caller].answered).toBe(through.byCaller[caller].sent);
     }
     expect(through.byCaller["nightly-batch"].answered).toBeLessThan(
       direct.byCaller["nightly-batch"].answered,
     );
-    expect(through.total.refused).toBe(0);
+    expect(through.total.refused + through.total.failed).toBe(0);
+    expect(steadyApps(through.calls).slowestMs).toBeLessThan(steadyApps(direct.calls).slowestMs);
     expect(through.byCaller["nightly-batch"].held).toBeGreaterThan(0);
   });
 

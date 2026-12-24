@@ -1,5 +1,5 @@
 {
-  "what": "A seeded stream of generated calls replayed against two simulated providers, straight and through the gateway. Rebuilt by npm run replay.",
+  "what": "A seeded stream of generated calls replayed against two simulated providers with scripted trouble, straight and through the gateway. Rebuilt by npm run replay.",
   "scenario": {
     "seed": 20261223,
     "durationMs": 30000,
@@ -31,6 +31,35 @@
       "minMs": 300,
       "maxMs": 900
     },
+    "trouble": {
+      "Line A": [
+        {
+          "kind": "down",
+          "fromMs": 18000,
+          "toMs": 23000
+        }
+      ],
+      "Line B": [
+        {
+          "kind": "slow",
+          "fromMs": 2000,
+          "toMs": 5000,
+          "latencyMs": 8000
+        },
+        {
+          "kind": "flaky",
+          "fromMs": 25000,
+          "toMs": 29000,
+          "share": 0.5
+        }
+      ]
+    },
+    "policy": {
+      "triesPerProvider": 2,
+      "baseDelayMs": 200,
+      "maxDelayMs": 1000,
+      "timeoutMs": 2000
+    },
     "burstSeconds": 4,
     "rates": [
       1,
@@ -45,28 +74,48 @@
     "byCaller": {
       "helpdesk": {
         "sent": 30,
-        "answered": 25,
+        "answered": 20,
+        "rescued": 0,
         "held": 0,
-        "refused": 5
+        "refused": 5,
+        "failed": 5
       },
       "search": {
         "sent": 40,
-        "answered": 31,
+        "answered": 29,
+        "rescued": 0,
         "held": 0,
-        "refused": 9
+        "refused": 9,
+        "failed": 2
       },
       "nightly-batch": {
         "sent": 96,
         "answered": 43,
+        "rescued": 0,
         "held": 0,
-        "refused": 53
+        "refused": 53,
+        "failed": 0
       }
     },
     "total": {
       "sent": 166,
-      "answered": 99,
+      "answered": 92,
+      "rescued": 0,
       "held": 0,
-      "refused": 67
+      "refused": 67,
+      "failed": 7
+    },
+    "steady": {
+      "sent": 70,
+      "answered": 49,
+      "rescued": 0,
+      "held": 0,
+      "refused": 14,
+      "failed": 7,
+      "successRate": 0.7,
+      "medianMs": 721,
+      "p95Ms": 8000,
+      "slowestMs": 8000
     }
   },
   "gateway": [
@@ -76,27 +125,47 @@
         "helpdesk": {
           "sent": 30,
           "answered": 30,
+          "rescued": 5,
           "held": 0,
-          "refused": 0
+          "refused": 0,
+          "failed": 0
         },
         "search": {
           "sent": 40,
           "answered": 33,
+          "rescued": 6,
           "held": 7,
-          "refused": 0
+          "refused": 0,
+          "failed": 0
         },
         "nightly-batch": {
           "sent": 96,
           "answered": 11,
+          "rescued": 0,
           "held": 85,
-          "refused": 0
+          "refused": 0,
+          "failed": 0
         }
       },
       "total": {
         "sent": 166,
         "answered": 74,
+        "rescued": 11,
         "held": 92,
-        "refused": 0
+        "refused": 0,
+        "failed": 0
+      },
+      "steady": {
+        "sent": 70,
+        "answered": 63,
+        "rescued": 11,
+        "held": 7,
+        "refused": 0,
+        "failed": 0,
+        "successRate": 0.9,
+        "medianMs": 632,
+        "p95Ms": 2309,
+        "slowestMs": 2900
       }
     },
     {
@@ -105,27 +174,47 @@
         "helpdesk": {
           "sent": 30,
           "answered": 30,
+          "rescued": 5,
           "held": 0,
-          "refused": 0
+          "refused": 0,
+          "failed": 0
         },
         "search": {
           "sent": 40,
           "answered": 40,
+          "rescued": 8,
           "held": 0,
-          "refused": 0
+          "refused": 0,
+          "failed": 0
         },
         "nightly-batch": {
           "sent": 96,
           "answered": 23,
+          "rescued": 0,
           "held": 73,
-          "refused": 0
+          "refused": 0,
+          "failed": 0
         }
       },
       "total": {
         "sent": 166,
         "answered": 93,
+        "rescued": 13,
         "held": 73,
-        "refused": 0
+        "refused": 0,
+        "failed": 0
+      },
+      "steady": {
+        "sent": 70,
+        "answered": 70,
+        "rescued": 13,
+        "held": 0,
+        "refused": 0,
+        "failed": 0,
+        "successRate": 1,
+        "medianMs": 588,
+        "p95Ms": 2309,
+        "slowestMs": 2900
       }
     },
     {
@@ -133,28 +222,48 @@
       "byCaller": {
         "helpdesk": {
           "sent": 30,
-          "answered": 27,
+          "answered": 28,
+          "rescued": 10,
           "held": 0,
-          "refused": 3
+          "refused": 2,
+          "failed": 0
         },
         "search": {
           "sent": 40,
-          "answered": 33,
+          "answered": 36,
+          "rescued": 14,
           "held": 0,
-          "refused": 7
+          "refused": 4,
+          "failed": 0
         },
         "nightly-batch": {
           "sent": 96,
-          "answered": 38,
+          "answered": 37,
+          "rescued": 22,
           "held": 37,
-          "refused": 21
+          "refused": 22,
+          "failed": 0
         }
       },
       "total": {
         "sent": 166,
-        "answered": 98,
+        "answered": 101,
+        "rescued": 46,
         "held": 37,
-        "refused": 31
+        "refused": 28,
+        "failed": 0
+      },
+      "steady": {
+        "sent": 70,
+        "answered": 64,
+        "rescued": 24,
+        "held": 0,
+        "refused": 6,
+        "failed": 0,
+        "successRate": 0.914,
+        "medianMs": 722,
+        "p95Ms": 2309,
+        "slowestMs": 2900
       }
     }
   ]

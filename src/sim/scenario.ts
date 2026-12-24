@@ -1,3 +1,5 @@
+import type { RetryPolicy } from "../core/route.ts";
+import type { Trouble } from "../providers/simulated.ts";
 import { mulberry32 } from "./random.ts";
 
 /** One generated call: when it arrives, who sends it and which model it asks for. */
@@ -12,10 +14,28 @@ export interface Call {
 export const CALLERS = ["helpdesk", "search", "nightly-batch"] as const;
 export type CallerName = (typeof CALLERS)[number];
 
+/** Both lines serve both models. Each is the first choice for one and the fallback for the other. */
 export const LINES = [
   { name: "Line A", model: "atlas-large" },
   { name: "Line B", model: "brook-small" },
 ] as const;
+export type LineName = (typeof LINES)[number]["name"];
+
+/** What goes wrong at each provider. Set by hand, clear of the burst, so each effect can be seen alone. */
+const TROUBLE: Record<LineName, readonly Trouble[]> = {
+  "Line A": [{ kind: "down", fromMs: 18_000, toMs: 23_000 }],
+  "Line B": [
+    { kind: "slow", fromMs: 2000, toMs: 5000, latencyMs: 8000 },
+    { kind: "flaky", fromMs: 25_000, toMs: 29_000, share: 0.5 },
+  ],
+};
+
+const POLICY: RetryPolicy = {
+  triesPerProvider: 2,
+  baseDelayMs: 200,
+  maxDelayMs: 1000,
+  timeoutMs: 2000,
+};
 
 /** Every figure of the generated stream in one place. The page and the README quote these. */
 export const SCENARIO = {
@@ -31,6 +51,8 @@ export const SCENARIO = {
   /** Each simulated provider's own limit, shared by every caller. */
   providerLimit: { capacity: 5, refillPerSecond: 2.5 },
   providerLatency: { minMs: 300, maxMs: 900 },
+  trouble: TROUBLE,
+  policy: POLICY,
   /** A key's bucket holds this many seconds of its rate. */
   burstSeconds: 4,
   /** The per-key rates the page offers, in calls a second. The page opens on `defaultRate`. */

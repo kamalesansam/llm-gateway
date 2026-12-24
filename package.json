@@ -2,7 +2,7 @@
   "name": "llm-gateway",
   "private": true,
   "version": "0.1.0",
-  "description": "LLM gateway with per-key rate limits across providers, replayed against scripted provider limits.",
+  "description": "LLM gateway with per-key rate limits, retries and fallback across providers, replayed against scripted trouble.",
   "license": "MIT",
   "type": "module",
   "engines": {
