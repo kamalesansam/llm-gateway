@@ -48,7 +48,7 @@ Numbers written as {name} are filled by the build from the replay.
 - A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help desk gets an error.
 - Providers have bad minutes too. They slow down, drop calls or go dark, and every app that calls them does the same. A gateway handles both in one place: each app has its own allowance, and a call that fails goes to a provider that works.
 - h2: One call, step by step
-- Drag along the stream to pick a call. Its ticket shows what the gateway did with it at the limit chosen above.
+- Drag along the stream, or tap it, to pick a call. Its ticket shows what the gateway did with it at the limit chosen above.
 - Pickers: Earlier call, Later call, Next call turned away, Next call sent again.
 - Ticket facts: Call ("{n} of {calls}, at {t} s"), From, Asked for, Outcome ("Held at the gate", "Answered by {line}", "Answered on try {n}", "Refused by {line}", "Failed at {line}").
 - Ticket steps, through the gateway: "The key belongs to {app}. Its bucket holds {capacity} tokens and gains {rate} a second." Then "The bucket had a token to spend. After this call it held {n}." or "The bucket was empty. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} s." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "{model} runs on {line}, which failed. The app got an error." or "The call never reached a provider, so it used none of the provider's limit."
@@ -89,7 +89,7 @@ JS: under 40 KB gzipped (the gateway, its schema library and the page script). I
 1. At 390 px the first screen shows the headline, the standfirst and the top of the graph, with no sideways scroll at 360 px. (B1, B2)
 2. Every number on the page matches `results/replay.json`, and the build fails if a claim in the copy stops being true. (A4, A5)
 3. Pressing each limit redraws the graph, the table and the ticket, and the page's height does not change. (D3)
-4. The four pickers move the chosen call; the ticket has the same height for every call. (D3)
+4. The slider and the four pickers move the chosen call; the ticket has the same height for every call. (D3)
 5. States are told apart without colour, and amber appears only on the primary button and the focus ring. (A1, A2)
 6. The load drawing ends within 5 s, uses opacity only, and is absent under reduced motion. (C3, D1, D2)
 7. Every control is at least 44 px tall and reachable by keyboard with a visible focus ring. (B2, E3)

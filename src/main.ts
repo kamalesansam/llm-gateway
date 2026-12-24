@@ -35,6 +35,7 @@ const tally = need<HTMLElement>("#tally-rows");
 const announce = need<HTMLElement>("#announce");
 const stripBox = need<HTMLElement>("#strip");
 const ticketBox = need<HTMLElement>("#ticket");
+const slider = need<HTMLElement>(".slider");
 const pick = need<HTMLInputElement>("#pick");
 const earlier = need<HTMLButtonElement>("#earlier");
 const later = need<HTMLButtonElement>("#later");
@@ -92,12 +93,41 @@ function move(by: number): void {
 earlier.addEventListener("click", () => move(-1));
 later.addEventListener("click", () => move(1));
 
-// The slider runs in time, as the drawing under it does, and lands on the call nearest to it.
-pick.addEventListener("input", () => {
-  const at = Number(pick.value);
+/** The slider runs in time, as the drawing under it does, and lands on the call nearest to it. */
+function pickAt(at: number): void {
   selected = current.calls.reduce((near, call) =>
     Math.abs(call.at - at) < Math.abs(near.at - at) ? call : near,
   ).id;
+  showTicket();
+}
+
+pick.addEventListener("input", () => pickAt(Number(pick.value)));
+
+// Pointers are read from the whole strip, not the native handle: some phones only let a drag start
+// on the handle itself, and a swipe that turns out to scroll the page has to give the call back.
+let before: number | null = null;
+const pickUnder = (event: PointerEvent) => {
+  const { left, width } = slider.getBoundingClientRect();
+  pickAt(((event.clientX - left) / width) * SCENARIO.durationMs);
+};
+slider.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  before = selected;
+  slider.setPointerCapture(event.pointerId);
+});
+slider.addEventListener("pointermove", (event) => {
+  if (before !== null && event.isPrimary) pickUnder(event);
+});
+slider.addEventListener("pointerup", (event) => {
+  if (before === null || !event.isPrimary) return;
+  before = null;
+  pickUnder(event);
+  pick.focus({ preventScroll: true });
+});
+slider.addEventListener("pointercancel", (event) => {
+  if (before === null || !event.isPrimary) return;
+  selected = before;
+  before = null;
   showTicket();
 });
 
@@ -105,7 +135,7 @@ pick.addEventListener("input", () => {
 const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
 pick.addEventListener("keydown", (event) => {
   const by = ARROWS[event.key];
-  if (by === undefined) return;
+  if (by === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   move(by);
 });

@@ -275,10 +275,14 @@ figcaption {
   gap: var(--s5);
 }
 
-/* The picker: a native slider laid over the drawing. The drawing's strong tick is its handle. */
+/* The picker: a native slider laid over the drawing, for the keyboard and screen readers. Pointers
+   are read from the whole strip, and the drawing's strong tick is the handle. */
 .slider {
   display: grid;
   align-items: center;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .slider > * {
@@ -291,8 +295,7 @@ figcaption {
   margin: 0;
   background: none;
   appearance: none;
-  cursor: pointer;
-  touch-action: pan-y;
+  pointer-events: none;
 }
 
 .slider input::-webkit-slider-thumb {
