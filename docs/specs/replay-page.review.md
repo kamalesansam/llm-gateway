@@ -187,3 +187,39 @@ Verdict: FAIL
 - The standfirst ends on "another." alone at 768 px.
 - The spec still says "three buttons" under "Decisions taken"; there are four pickers.
 - Open in issue 9 and unchanged: focus lost when a picker hides itself, many presses to reach a late call, the unnamed 11rem and 6rem columns, the count column's distance at 1280 px, no source link on the first screen, and the batch job's held strokes merging at 390 px.
+
+## Round 4, 2026-12-24
+
+A short round on the rebuilt local preview, at 360, 390, 768 and 1280 px: the two failures from round 3, the spec's strings, the retaken pictures and whatever sits beside them. The behaviour probe passes 201 of 201 checks at 360, 390 and 1280 px. Lines not named here stand as graded in round 3.
+
+### Round 3 failures
+
+- 1 CLOSED: the provider rows now read "{answered} of {tries} tries answered", and every pair is right at every limit: 35 of 45 and 39 of 45 at 1 a second, 41 of 51 and 52 of 61 at 2, 47 of 133 and 54 of 130 at 5, 41 of 78 and 51 of 88 with no gateway. The unit is said, so the rows no longer clash with "Lost". No count overflows its column at any width.
+- 2 CLOSED: the standfirst says "A burst from one app is stopped at the gate.", which is what a 429 does.
+
+### Lines graded again
+
+- A1 PASS: both rule 44 breaches are gone and the new strings break no other rule.
+- A4 PASS: both sentences are true, and the spec carries the same strings.
+- B1 PASS: the 390 and 1280 px screenshots, the 404 picture and the share image all show the new words.
+- B2 PASS: no sideways scroll at the four widths.
+- C1 PASS: the script is 29,393 bytes gzipped.
+- C2 PASS: the 404 picture is 37,291 bytes in AVIF and 69,364 in WebP, under the 70 KB line.
+- D3 PASS: page height stays 5216, 5049, 4439 and 4427 px at 360, 390, 768 and 1280 px through every limit.
+- E1 PASS: no finding from round 3 is left open.
+- E2 PASS: at 390 px the longer counts sit on one line with their row names, with room between them.
+- F1 PASS: criterion 2 is met, and the other eight stand.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged from round 3.
+- Refined: yes. The counts are longer and still quiet.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- At 360 px the standfirst now takes a sixth line and ends on "another." alone.
+- The spec still says "three buttons" under "Decisions taken"; there are four.
+- The share image still cuts through the legend at its lower edge.
+- The other notes of round 3 and the items of issue 9 stand.
