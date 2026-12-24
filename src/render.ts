@@ -104,7 +104,7 @@ export function graphRows(replay: Replay): string {
     const answered = ticks.length - failed;
     return row(
       line.name,
-      `${answered} answered, ${failed} failed`,
+      `${answered} of ${ticks.length} tries answered`,
       ticks,
       `${line.name}: ${plural(answered, "try", "tries")} answered and ${failed} refused or failed.`,
     );

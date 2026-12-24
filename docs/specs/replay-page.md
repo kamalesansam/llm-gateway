@@ -30,9 +30,9 @@ Numbers written as {name} are filled by the build from the replay.
 
 - Title: llm-gateway: one busy app cannot crowd out the rest
 - h1: One app floods. The others still get answers.
-- Standfirst: llm-gateway sits between your apps and the language models they call. A burst from one app waits at the gate. A call that meets a failing provider is sent again, or sent to another.
+- Standfirst: llm-gateway sits between your apps and the language models they call. A burst from one app is stopped at the gate. A call that meets a failing provider is sent again, or sent to another.
 - Caption: {calls} generated calls over {seconds} seconds, from three apps to two simulated providers. Time runs left to right. By script, Line B is slow from {slow-from} to {slow-to} s, Line A is down from {down-from} to {down-to} s, and Line B fails calls at random from {flaky-from} to {flaky-to} s.
-- Row names: Gate, Line A, Line B. Counts: "{n} held" or "No gate"; "{n} answered, {n} failed", counting tries.
+- Row names: Gate, Line A, Line B. Counts: "{n} held" or "No gate"; "{answered} of {tries} tries answered".
 - Axis: 0 s, 10 s, 20 s, 30 s.
 - Legend: Answered. Answered on a later try. Refused or failed. Held at the gate.
 - Control label: Each app may send. Buttons: 1 a second, 2 a second, 5 a second, No gateway.
