@@ -287,6 +287,7 @@ figcaption {
 
 .slider > * {
   grid-area: 1 / 1;
+  pointer-events: none;
 }
 
 .slider input {
@@ -295,7 +296,6 @@ figcaption {
   margin: 0;
   background: none;
   appearance: none;
-  pointer-events: none;
 }
 
 .slider input::-webkit-slider-thumb {

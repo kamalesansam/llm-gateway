@@ -122,7 +122,7 @@ slider.addEventListener("pointerup", (event) => {
   if (before === null || !event.isPrimary) return;
   before = null;
   pickUnder(event);
-  pick.focus({ preventScroll: true });
+  pick.focus({ preventScroll: true, focusVisible: false });
 });
 slider.addEventListener("pointercancel", (event) => {
   if (before === null || !event.isPrimary) return;

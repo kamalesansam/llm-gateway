@@ -223,3 +223,91 @@ Verdict: PASS
 - The spec still says "three buttons" under "Decisions taken"; there are four.
 - The share image still cuts through the legend at its lower edge.
 - The other notes of round 3 and the items of issue 9 stand.
+
+## Round 5, 2026-12-24
+
+Graded only what this branch changes: the slider over the picker strip, the focus hand-over, the counts beside the tracks, the named tokens, the source link, the guard for two fast presses and the new pictures. Tested with Playwright (Chromium) by mouse and keyboard at 360, 390 and 1280 px, by touch at 360 and 390 px, with JavaScript off, and the first screen at 360, 390, 768 and 1280 px. The behaviour probe passes 201 of 201 checks at 360, 390 and 1280 px. No iPhone, simulator, WebKit or Firefox build was at hand, so the iPhone finding comes from reading WebKit's source, not from a device.
+
+### Checklist
+
+- A1 PASS: no breach of rules 1 to 45 in the diff.
+- A2 PASS: no new colour; the slider's track and handle are invisible.
+- A3 PASS: the source link is Overpass 600 at 16 px, as DESIGN.md says for a text button.
+- A4 FAIL: "Drag along the stream to pick a call." is not true on an iPhone, where a drag that starts away from the handle does nothing (failure 1).
+- B1 PASS: the retaken 390 and 1280 px screenshots match the live page.
+- B2 FAIL: the slider is 48 px tall, but on an iPhone its touch target for dragging is only 28 px wide (failure 1). The source link is 44 px tall, and there is no sideways scroll at the four widths.
+- C1 PASS: the script is 29,598 bytes gzipped against 40 KB.
+- C2 PASS: the 404 picture is 40,395 bytes in AVIF and 67,204 in WebP, with its new height set in the page.
+- C3 PASS: no new animation.
+- D3 FAIL: on touch, scrolling the page with a finger that starts on the strip changes the chosen call (failure 2). Everything else holds: page height stays 5300, 5133, 4523 and 4443 px at 360, 390, 768 and 1280 px through every limit, and does not change on any slider move.
+- D4 PASS: no new hover or press effect.
+- E1 FAIL: the two findings below are open.
+- E2 PASS: at 390 px the link sits quietly between the standfirst and the caption, and the whole graph and legend stay on the first screen. At 1280 px the counts now sit 16 px from the ends of their tracks.
+- E3 PASS: the slider is named "Call" and its value reads "31 of 166, at 9.0 s", updated on every move. The amber outline is 2 px at 2 px offset around the whole strip. Arrow keys move one call, Page Up and Page Down about 3 s, Home and End to the first and last call. Enter on "Later call" at the last call hands focus to "Earlier call", and the reverse at the first.
+- F1 FAIL: with failures 1 and 2 open, the spec's "a tap or drag on the strip" is not what happens on a phone.
+- F2 PASS: no TODO, placeholder or commented-out code.
+- G PASS: the share image is 1200 by 630 and now holds the whole graph and its legend; the 404 picture shows the new first screen.
+- Spec and DESIGN.md PASS: the link, the slider, the new sentence and the "four buttons" line are in the spec; `--count-w` and `--term-w` are in DESIGN.md with their uses.
+
+### The slider
+
+- Mouse: a click at either end picks call 1 and call 166, a click near the top edge works, and a drag follows the pointer.
+- Alignment: the handle's centre is within 2 px of the strong stroke everywhere at 360 and 390 px, and within 2.6 px at 1280 px.
+- Touch in Chromium: a tap and a sideways drag pick the right call and do not scroll the page. A vertical swipe scrolls the page, and also moves the call.
+- JavaScript off: the strip and ticket look as before, and a click on the slider changes nothing on the page.
+- Two fast presses: 5 a second then 2 a second now ends on 2 a second.
+
+### Reviewer's own lines
+
+- Told apart: yes. A stream that is dragged along its own time axis takes the page further from its siblings.
+- Refined: yes. The slider adds no visible part, and the counts read with their tracks.
+
+Verdict: FAIL
+
+1. Give the slider a handle an iPhone can catch. WebKit starts a touch drag only within 12.5 px of the handle on each side, so a 3 px invisible handle leaves a 28 px target and a drag begun elsewhere on the strip does nothing. Make the handle 20 px wide, which gives 45 px, and make the input 20 px wider than the strip, 10 px over each side, so the handle's centre stays on the stroke; the 16 px gutters have room. Name the 20 px in DESIGN.md. Reword the sentence to what works everywhere, for example "Drag the marker along the stream, or tap it, to pick a call." Check it on a real iPhone. Unblocks A4, B2, E1, F1.
+2. Do not let a page scroll change the call. At 360 and 390 px a vertical swipe that starts on the strip scrolls the page and moves the ticket from call 31 to call 146, even with a 40 px swipe. The browser sends `input` first and `pointercancel` when the scroll takes over. Remember the chosen call on `pointerdown` and put it back on `pointercancel`; tried in the page, this returned to call 31 both times. Unblocks D3, E1, F1.
+
+### Notes, not failed
+
+- The arrow keys are caught with modifiers held too, so Alt and Left, which goes back a page on Windows and Linux, is swallowed while the slider has focus. Let the key through when Alt, Ctrl or Meta is down.
+- The ticket is a live region, so a screen reader may read the slider's value and then the whole ticket on every arrow press. Worth hearing once with VoiceOver.
+- On the first screen the link pushes the limit buttons just below the fold at 390 by 844, and the time axis below it at 360 by 740. Criterion 1 asks only for the top of the graph.
+- Some calls are too close together to reach by dragging at 390 px. The arrow keys and "Earlier call" and "Later call" reach them all.
+- Acceptance criterion 4 still names only the four pickers. Add the slider to it.
+- The held strokes merging at 390 px is now a written decision in DESIGN.md, with its reason.
+
+## Round 6, 2026-12-24
+
+A short round on the rebuilt local preview: the two slider failures of round 5, the arrow keys with a modifier held, the changed strings and the parts beside them. Tested with Playwright (Chromium) by mouse, touch and keyboard at 360, 390 and 1280 px, and with JavaScript off. The behaviour probe passes 201 of 201 checks at 360, 390 and 1280 px. No iPhone, simulator or WebKit build was at hand, so nothing here was run on an iPhone. Lines not named here stand as graded in round 5.
+
+### Round 5 failures
+
+- 1 CLOSED, not run on an iPhone: the strip reads the pointer itself over its full width and 48 px height, and the native input takes no pointer events, so the 28 px limit on the native handle no longer applies. A drag that starts far from the stroke follows the pointer at all three widths, by mouse and by touch, and holds on past the strip's end.
+- 2 CLOSED: a vertical swipe that starts on the strip scrolls the page and leaves the ticket on call 31. Tried 200 and 40 px up, 150 px down and 160 px up with a slight slant, at all three widths. A sideways drag with a slight slant still picks a call and does not scroll.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new code or strings.
+- A4 PASS: "Drag along the stream, or tap it, to pick a call." is what the strip does.
+- B2 PASS: the touch target is the whole strip, 328 by 48 px at 360 px wide; no sideways scroll.
+- C1 PASS: the script is 29,796 bytes gzipped against 40 KB.
+- D3 PASS: page height stays 5300, 5133 and 4443 px at 360, 390 and 1280 px through every limit, tap, drag and key, and 4523 px at 768 px through every limit.
+- E1 PASS: no finding from round 5 is left open.
+- E3 PASS: the label, value text and amber outline are unchanged; arrows, Home, End and Page Down work as before, and the value matches the ticket after every pointer move. Alt, Ctrl or Meta with an arrow is left to the browser.
+- F1 PASS: criterion 4 now names the slider and holds.
+- F2 PASS: no TODO, placeholder or commented-out code.
+- Spec and DESIGN.md PASS: both carry the new sentence or behaviour: a drag from anywhere, a tap, and a swipe that changes nothing.
+- Neighbours PASS: the four pickers and four limits work after a drag, a right click picks nothing, no text is selected by dragging, and with JavaScript off a click on the strip changes nothing.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged from round 5.
+- Refined: yes. Nothing visible was added at rest.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- The 390 and 1280 px screenshots in `docs/specs/screenshots/` were not retaken and still show the old sentence. Retake them before merging.
+- After a mouse click or a drag the amber focus ring appears round the strip and stays, because the script moves focus to the slider. The ring is meant for the keyboard. Passing `focusVisible: false` to that `focus` call would keep it away where the browser supports it.
+- Still to try on a real iPhone: a drag from an empty part of the strip, a page scroll that starts on it, and the slider under VoiceOver. The strip's drawing is replaced under the finger during a drag, which is the part most worth watching there.
