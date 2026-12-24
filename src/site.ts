@@ -1,4 +1,13 @@
-import { featured, graphRows, proofRows, secondsText, strip, tallyRows, ticket } from "./render.ts";
+import {
+  callText,
+  featured,
+  graphRows,
+  proofRows,
+  secondsText,
+  strip,
+  tallyRows,
+  ticket,
+} from "./render.ts";
 import { replayDirect, replayThroughGateway } from "./sim/replay.ts";
 import { steadyApps } from "./sim/results.ts";
 import { generateStream, SCENARIO } from "./sim/scenario.ts";
@@ -70,6 +79,9 @@ export async function siteSlots(): Promise<Record<string, string>> {
     tally: tallyRows(through),
     proof: proofRows(direct, through),
     strip: strip(through, selected),
+    duration: String(SCENARIO.durationMs),
+    "picked-at": String(through.calls[selected]!.at),
+    "picked-text": callText(through.calls[selected]!, through),
     ticket: ticket(through.calls[selected]!, through),
   };
 }

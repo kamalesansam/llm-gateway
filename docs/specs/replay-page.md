@@ -8,7 +8,7 @@ Show in one screen that a gateway with a limit for each key keeps one busy app f
 
 At rest, top to bottom:
 
-1. The headline in three lines and the standfirst.
+1. The headline in three lines, the standfirst and a text link to the source.
 2. The graph: a caption, then three rows (Gate, Line A, Line B), each a name, a count and a track of ticks on a 30 second axis. Under them the axis labels and a legend of the four tick shapes.
 3. "Each app may send" and four limit buttons, two by two. "2 a second" is pressed.
 4. A table: one row for each app, with sent, answered, held and lost.
@@ -18,7 +18,7 @@ At rest, top to bottom:
 8. What is next: seven rows and the primary button.
 9. The credit.
 
-On load the hero's ticks arrive from left to right in 4 s. On a tap of a limit button the graph, the table and the ticket are redrawn at that limit, at once. On a tap of a picker the strip's mark moves and the ticket prints that call. Nothing else changes and nothing below moves.
+On load the hero's ticks arrive from left to right in 4 s. On a tap of a limit button the graph, the table and the ticket are redrawn at that limit, at once. On a tap of a picker, or a tap or drag on the strip, the strip's mark moves and the ticket prints that call. Nothing else changes and nothing below moves.
 
 ## Laptop, 1280 px
 
@@ -31,6 +31,7 @@ Numbers written as {name} are filled by the build from the replay.
 - Title: llm-gateway: one busy app cannot crowd out the rest
 - h1: One app floods. The others still get answers.
 - Standfirst: llm-gateway sits between your apps and the language models they call. A burst from one app is stopped at the gate. A call that meets a failing provider is sent again, or sent to another.
+- Source link: Source on GitHub
 - Caption: {calls} generated calls over {seconds} seconds, from three apps to two simulated providers. Time runs left to right. By script, Line B is slow from {slow-from} to {slow-to} s, Line A is down from {down-from} to {down-to} s, and Line B fails calls at random from {flaky-from} to {flaky-to} s.
 - Row names: Gate, Line A, Line B. Counts: "{n} held" or "No gate"; "{answered} of {tries} tries answered".
 - Axis: 0 s, 10 s, 20 s, 30 s.
@@ -47,7 +48,7 @@ Numbers written as {name} are filled by the build from the replay.
 - A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help desk gets an error.
 - Providers have bad minutes too. They slow down, drop calls or go dark, and every app that calls them does the same. A gateway handles both in one place: each app has its own allowance, and a call that fails goes to a provider that works.
 - h2: One call, step by step
-- Pick any call from the stream. Its ticket shows what the gateway did with it at the limit chosen above.
+- Drag along the stream, or tap it, to pick a call. Its ticket shows what the gateway did with it at the limit chosen above.
 - Pickers: Earlier call, Later call, Next call turned away, Next call sent again.
 - Ticket facts: Call ("{n} of {calls}, at {t} s"), From, Asked for, Outcome ("Held at the gate", "Answered by {line}", "Answered on try {n}", "Refused by {line}", "Failed at {line}").
 - Ticket steps, through the gateway: "The key belongs to {app}. Its bucket holds {capacity} tokens and gains {rate} a second." Then "The bucket had a token to spend. After this call it held {n}." or "The bucket was empty. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} s." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "{model} runs on {line}, which failed. The app got an error." or "The call never reached a provider, so it used none of the provider's limit."
@@ -88,7 +89,7 @@ JS: under 40 KB gzipped (the gateway, its schema library and the page script). I
 1. At 390 px the first screen shows the headline, the standfirst and the top of the graph, with no sideways scroll at 360 px. (B1, B2)
 2. Every number on the page matches `results/replay.json`, and the build fails if a claim in the copy stops being true. (A4, A5)
 3. Pressing each limit redraws the graph, the table and the ticket, and the page's height does not change. (D3)
-4. The four pickers move the chosen call; the ticket has the same height for every call. (D3)
+4. The slider and the four pickers move the chosen call; the ticket has the same height for every call. (D3)
 5. States are told apart without colour, and amber appears only on the primary button and the focus ring. (A1, A2)
 6. The load drawing ends within 5 s, uses opacity only, and is absent under reduced motion. (C3, D1, D2)
 7. Every control is at least 44 px tall and reachable by keyboard with a visible focus ring. (B2, E3)
@@ -102,7 +103,7 @@ The circuit breaker, usage, a real provider. A way for the visitor to type their
 ## Decisions taken
 
 - The rows are providers and the gate, and the apps appear in the table and the proof. One drawing cannot show both without colour.
-- The visitor chooses a call with three buttons, not by tapping a tick: a tick is 1.5 px wide and a tap target is 44.
+- The visitor drags along the strip or uses the four buttons. The strip is one 48 px slider, not a target for each tick: a tick is 1.5 px wide and a tap target is 44.
 - A change of limit is a cut. Drawing the stream in again each time would make the fourth press slower than the first.
 - The proof stays at the default limit whatever the visitor chose, so its sentences stay true.
 

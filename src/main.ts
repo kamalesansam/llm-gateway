@@ -1,5 +1,5 @@
 import "./styles/page.css";
-import { featured, graphRows, strip, tallyRows, ticket } from "./render.ts";
+import { callText, featured, graphRows, strip, tallyRows, ticket } from "./render.ts";
 import {
   replayDirect,
   replayThroughGateway,
@@ -35,6 +35,8 @@ const tally = need<HTMLElement>("#tally-rows");
 const announce = need<HTMLElement>("#announce");
 const stripBox = need<HTMLElement>("#strip");
 const ticketBox = need<HTMLElement>("#ticket");
+const slider = need<HTMLElement>(".slider");
+const pick = need<HTMLInputElement>("#pick");
 const earlier = need<HTMLButtonElement>("#earlier");
 const later = need<HTMLButtonElement>("#later");
 const nextAway = need<HTMLButtonElement>("#next-away");
@@ -47,7 +49,13 @@ let selected = featured(current);
 
 function showTicket(): void {
   stripBox.innerHTML = strip(current, selected);
-  ticketBox.innerHTML = ticket(current.calls[selected]!, current);
+  const call = current.calls[selected]!;
+  ticketBox.innerHTML = ticket(call, current);
+  pick.value = String(call.at);
+  pick.setAttribute("aria-valuetext", callText(call, current));
+  // A button that is about to hide itself hands its focus to its neighbour.
+  if (selected === 0 && document.activeElement === earlier) later.focus();
+  if (selected === current.calls.length - 1 && document.activeElement === later) earlier.focus();
   earlier.disabled = selected === 0;
   later.disabled = selected === current.calls.length - 1;
   nextRescued.disabled = current.total.rescued === 0;
@@ -55,7 +63,10 @@ function showTicket(): void {
 
 async function choose(next: number | null, label: string): Promise<void> {
   rate = next;
-  current = await replayFor(next);
+  const replay = await replayFor(next);
+  // Another limit was pressed while this one was being replayed.
+  if (rate !== next) return;
+  current = replay;
   for (const button of rateButtons)
     button.setAttribute("aria-pressed", String(button.dataset["rate"] === String(next)));
   // The stream is already on screen, so a change of limit is a cut, not a second drawing-in.
@@ -74,14 +85,59 @@ for (const button of rateButtons) {
   });
 }
 
-earlier.addEventListener("click", () => {
-  selected = Math.max(0, selected - 1);
+function move(by: number): void {
+  selected = Math.min(current.calls.length - 1, Math.max(0, selected + by));
+  showTicket();
+}
+
+earlier.addEventListener("click", () => move(-1));
+later.addEventListener("click", () => move(1));
+
+/** The slider runs in time, as the drawing under it does, and lands on the call nearest to it. */
+function pickAt(at: number): void {
+  selected = current.calls.reduce((near, call) =>
+    Math.abs(call.at - at) < Math.abs(near.at - at) ? call : near,
+  ).id;
+  showTicket();
+}
+
+pick.addEventListener("input", () => pickAt(Number(pick.value)));
+
+// Pointers are read from the whole strip, not the native handle: some phones only let a drag start
+// on the handle itself, and a swipe that turns out to scroll the page has to give the call back.
+let before: number | null = null;
+const pickUnder = (event: PointerEvent) => {
+  const { left, width } = slider.getBoundingClientRect();
+  pickAt(((event.clientX - left) / width) * SCENARIO.durationMs);
+};
+slider.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  before = selected;
+  slider.setPointerCapture(event.pointerId);
+});
+slider.addEventListener("pointermove", (event) => {
+  if (before !== null && event.isPrimary) pickUnder(event);
+});
+slider.addEventListener("pointerup", (event) => {
+  if (before === null || !event.isPrimary) return;
+  before = null;
+  pickUnder(event);
+  pick.focus({ preventScroll: true, focusVisible: false });
+});
+slider.addEventListener("pointercancel", (event) => {
+  if (before === null || !event.isPrimary) return;
+  selected = before;
+  before = null;
   showTicket();
 });
 
-later.addEventListener("click", () => {
-  selected = Math.min(current.calls.length - 1, selected + 1);
-  showTicket();
+// An arrow key moves by one call, however close together two calls are.
+const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+pick.addEventListener("keydown", (event) => {
+  const by = ARROWS[event.key];
+  if (by === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  move(by);
 });
 
 /** Moves to the next call of a kind, going round to the start of the stream after the last one. */
