@@ -25,6 +25,8 @@ export interface OutageCost {
   readonly wastedTries: number;
   /** Times a call passed over the provider, over the whole stream. */
   readonly skips: number;
+  /** Those of the skips that came after the provider was back. */
+  readonly lateSkips: number;
   /** From arrival to answer. */
   readonly medianMs: number;
   readonly slowestMs: number;
@@ -83,13 +85,15 @@ export function outageCost({ calls, closures }: Replay): OutageCost {
   const during = (at: number) => at >= fromMs && at < toMs;
   const hit = calls.filter((call) => call.model === line.model && during(call.at));
   const waits = hit.map((call) => call.latencyMs).toSorted((a, b) => a - b);
+  const skips = calls.flatMap((call) => call.skips).filter((skip) => skip.provider === line.name);
   const closure = closures.find((each) => each.line === line.name);
   return {
     calls: hit.length,
     wastedTries: calls
       .flatMap((call) => call.tries)
       .filter((each) => each.provider === line.name && during(each.at)).length,
-    skips: calls.flatMap((call) => call.skips).filter((skip) => skip.provider === line.name).length,
+    skips: skips.length,
+    lateSkips: skips.filter((skip) => skip.at >= toMs).length,
     medianMs: percentile(waits, 0.5),
     slowestMs: percentile(waits, 1),
     closedFromMs: closure?.fromMs ?? null,
