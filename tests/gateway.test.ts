@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { BreakerConfig } from "../src/core/breaker.ts";
 import { ManualClock } from "../src/core/clock.ts";
 import { createGateway, type GatewayEvent, type KeyConfig } from "../src/core/gateway.ts";
 import type { Provider, ProviderResult } from "../src/core/provider.ts";
@@ -10,6 +11,7 @@ function setup(
   options: {
     providers?: (clock: ManualClock) => Provider[];
     routes?: ReadonlyMap<string, readonly string[]>;
+    breaker?: BreakerConfig | null;
   } = {},
 ) {
   const clock = new ManualClock();
@@ -31,6 +33,7 @@ function setup(
     keys,
     providers,
     ...(options.routes ? { routes: options.routes } : {}),
+    ...(options.breaker === undefined ? {} : { breaker: options.breaker }),
     policy: { triesPerProvider: 2, baseDelayMs: 100, maxDelayMs: 2000, timeoutMs: 1000 },
     random: () => 0.5,
     clock,
@@ -285,6 +288,48 @@ describe("gateway", () => {
     expect(response.status).toBe(504);
     expect(await response.json()).toMatchObject({ error: { code: "upstream_timed_out" } });
     expect(events).toMatchObject([{ outcome: "failed", latencyMs: 1000 }]);
+  });
+
+  it("answers 503 with a wait, and calls no one, while every provider's breaker is open", async () => {
+    let calls = 0;
+    const down: Provider = {
+      name: "Down",
+      models: ["atlas-large"],
+      complete: () => {
+        calls += 1;
+        return Promise.resolve({ ok: false, status: 500, message: "Down is down", latencyMs: 0 });
+      },
+    };
+    const breaker = { failures: 2, openMs: 5000 };
+    const { chat, events } = setup({ providers: () => [down], breaker });
+    expect((await chat(hello)).status).toBe(502);
+    const response = await chat(hello);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("5");
+    expect(response.headers.has("x-gateway-provider")).toBe(false);
+    expect(response.headers.get("x-gateway-tries")).toBe("0");
+    expect(await response.json()).toMatchObject({ error: { code: "upstream_unavailable" } });
+    expect(calls).toBe(2);
+    expect(events.at(-1)).toMatchObject({
+      outcome: "failed",
+      status: 503,
+      provider: null,
+      tries: [],
+      skips: [{ provider: "Down" }],
+    });
+  });
+
+  it("tries a failing provider on every call when breakers are turned off", async () => {
+    const down = fixed("Down", ["atlas-large"], {
+      ok: false,
+      status: 500,
+      message: "Down is down",
+      latencyMs: 0,
+    });
+    const { chat, events } = setup({ providers: () => [down], breaker: null });
+    await chat(hello);
+    await chat(hello);
+    expect(events.map((event) => event.tries.length)).toEqual([2, 2]);
   });
 
   it("lists every model once, and answers the health check without a key", async () => {

@@ -1,7 +1,15 @@
+import { Breakers, DEFAULT_BREAKER, type BreakerConfig, type BreakerEvent } from "./breaker.ts";
 import type { Clock } from "./clock.ts";
 import { RateLimiter } from "./limiter.ts";
 import type { Provider } from "./provider.ts";
-import { checkPolicy, DEFAULT_POLICY, route, type RetryPolicy, type Try } from "./route.ts";
+import {
+  checkPolicy,
+  DEFAULT_POLICY,
+  route,
+  type RetryPolicy,
+  type Skip,
+  type Try,
+} from "./route.ts";
 import { chatRequestSchema, errorBody } from "./schema.ts";
 import type { BucketConfig } from "./token-bucket.ts";
 
@@ -19,11 +27,15 @@ export interface GatewayConfig {
   /** For a model that needs another order: its provider names, first choice first. */
   readonly routes?: ReadonlyMap<string, readonly string[]>;
   readonly policy?: RetryPolicy;
+  /** When a provider that keeps failing is left alone, and for how long. Null turns breakers off. */
+  readonly breaker?: BreakerConfig | null;
   /** The source of the jitter. Math.random unless a test or the replay needs the same run twice. */
   readonly random?: () => number;
   readonly clock: Clock;
   /** Called once for every call that carried a known key, after it is decided. */
   readonly onEvent?: (event: GatewayEvent) => void;
+  /** Called whenever a provider's breaker opens, sends a probe or closes. */
+  readonly onBreaker?: (event: BreakerEvent) => void;
 }
 
 export type Outcome = "answered" | "held" | "refused" | "failed" | "rejected";
@@ -42,6 +54,8 @@ export interface GatewayEvent {
   readonly provider: string | null;
   /** Every time the call was sent to a provider, in order. */
   readonly tries: readonly Try[];
+  /** Every provider the call passed over because its breaker was open. */
+  readonly skips: readonly Skip[];
   /** Tokens left in the key's bucket after this call. */
   readonly remaining: number;
   readonly retryAfterMs: number;
@@ -73,6 +87,10 @@ export function createGateway(config: GatewayConfig): Gateway {
   const limiter = new RateLimiter(config.clock);
   const policy = config.policy ?? DEFAULT_POLICY;
   checkPolicy(policy);
+  const breakers =
+    config.breaker === null
+      ? undefined
+      : new Breakers(config.breaker ?? DEFAULT_BREAKER, config.clock, config.onBreaker);
   const routes = new Map(
     [...(config.routes ?? [])].map(([model, names]) => [
       model,
@@ -100,6 +118,7 @@ export function createGateway(config: GatewayConfig): Gateway {
         status: 429,
         provider: null,
         tries: [],
+        skips: [],
         retryAfterMs: taken.retryAfterMs,
         latencyMs: 0,
       });
@@ -127,6 +146,7 @@ export function createGateway(config: GatewayConfig): Gateway {
         status,
         provider: null,
         tries: [],
+        skips: [],
         retryAfterMs: 0,
         latencyMs: 0,
       });
@@ -172,13 +192,14 @@ export function createGateway(config: GatewayConfig): Gateway {
       );
     }
 
-    const { result, tries } = await route(providers, body, {
+    const { result, tries, skips } = await route(providers, body, {
       clock: config.clock,
       policy,
+      breakers,
       random: config.random ?? Math.random,
       signal: request.signal,
     });
-    const provider = tries.at(-1)!.provider;
+    const provider = tries.at(-1)?.provider ?? null;
     const wait = result.ok ? 0 : (result.retryAfterMs ?? 0);
     const finish = (outcome: Outcome, status: number, answer: unknown, extra = {}) => {
       emit({
@@ -187,12 +208,13 @@ export function createGateway(config: GatewayConfig): Gateway {
         status,
         provider,
         tries,
+        skips,
         retryAfterMs: wait,
         latencyMs: config.clock.now() - at,
       });
       return json(status, answer, {
         ...limitHeaders,
-        "x-gateway-provider": provider,
+        ...(provider === null ? {} : { "x-gateway-provider": provider }),
         "x-gateway-tries": String(tries.length),
         ...extra,
       });
@@ -204,6 +226,14 @@ export function createGateway(config: GatewayConfig): Gateway {
         "refused",
         429,
         errorBody(result.message, "upstream_rate_limit_error", "upstream_rate_limited"),
+        retryAfter,
+      );
+    }
+    if (tries.length === 0) {
+      return finish(
+        "failed",
+        503,
+        errorBody(result.message, "upstream_error", "upstream_unavailable"),
         retryAfter,
       );
     }

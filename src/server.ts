@@ -101,7 +101,13 @@ if (import.meta.main) {
     process.exit(1);
   }
   const port = Number(process.env["PORT"] ?? 8787);
-  serve(createGateway({ keys, providers, clock: systemClock })).listen(port, () => {
+  const gateway = createGateway({
+    keys,
+    providers,
+    clock: systemClock,
+    onBreaker: ({ provider, from, to }) => console.log(`breaker for ${provider}: ${from} to ${to}`),
+  });
+  serve(gateway).listen(port, () => {
     console.log(
       `llm-gateway on http://localhost:${port}, ${keys.size} key(s), answering from ${mode}`,
     );

@@ -1,3 +1,4 @@
+import type { Breakers, Verdict } from "./breaker.ts";
 import type { Clock } from "./clock.ts";
 import type { Provider, ProviderResult } from "./provider.ts";
 import type { ChatRequest } from "./schema.ts";
@@ -31,15 +32,25 @@ export interface Try {
   readonly latencyMs: number;
 }
 
+/** One time a call passed over a provider, because its breaker was open. */
+export interface Skip {
+  readonly at: number;
+  readonly provider: string;
+}
+
 export interface Routed {
   /** The answer, or the last failure when no provider answered. */
   readonly result: ProviderResult;
+  /** Empty when every provider was passed over. */
   readonly tries: readonly Try[];
+  readonly skips: readonly Skip[];
 }
 
 export interface RouteContext {
   readonly clock: Clock;
   readonly policy: RetryPolicy;
+  /** Without them, every provider is tried however often it failed. */
+  readonly breakers?: Breakers | undefined;
   /** A number from 0 up to 1, for the jitter. */
   readonly random: () => number;
   /** Aborts when the caller has gone away. */
@@ -70,7 +81,15 @@ function worthAnotherTry(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
+/** A provider that turns a call down is still up: only trouble and silence count against it. */
+function verdictOn(result: ProviderResult, signal: AbortSignal | undefined): Verdict {
+  if (result.ok) return "up";
+  if (signal?.aborted) return "unknown";
+  return result.status !== 429 && worthAnotherTry(result.status) ? "down" : "up";
+}
+
 const TIMED_OUT = 504;
+const UNAVAILABLE = 503;
 
 async function sendOnce(
   provider: Provider,
@@ -119,7 +138,8 @@ async function sendOnce(
  * - a provider over its own limit is left for the next one at once, and only the last in the list
  *   is waited for;
  * - a try that timed out goes to the next provider, since the slow one may still be working on it;
- * - a request the provider calls invalid is not sent again.
+ * - a request the provider calls invalid is not sent again;
+ * - a provider whose breaker is open is passed over without being called.
  *
  * It stops at the first answer, and when the caller has gone away.
  */
@@ -128,27 +148,53 @@ export async function route(
   request: ChatRequest,
   context: RouteContext,
 ): Promise<Routed> {
-  const { clock, policy, random, signal } = context;
+  if (providers.length === 0) throw new RangeError("a call needs at least one provider");
+  const { clock, policy, breakers, random, signal } = context;
   const tries: Try[] = [];
+  const skips: Skip[] = [];
   let last: ProviderResult | undefined;
   for (const [index, provider] of providers.entries()) {
-    const isLast = index === providers.length - 1;
     for (let n = 0; n < policy.triesPerProvider; n += 1) {
+      const turn = breakers?.admit(provider.name);
+      if (turn === null) {
+        if (n === 0) skips.push({ at: clock.now(), provider: provider.name });
+        break;
+      }
       const { result, tried } = await sendOnce(provider, request, context);
+      if (turn !== undefined) breakers?.settle(provider.name, turn, verdictOn(result, signal));
       tries.push(tried);
       last = result;
-      if (result.ok || !worthAnotherTry(result.status) || signal?.aborted) return { result, tries };
+      if (result.ok || !worthAnotherTry(result.status) || signal?.aborted)
+        return { result, tries, skips };
+      const isLast = !providers
+        .slice(index + 1)
+        .some((next) => breakers?.wouldAdmit(next.name) ?? true);
       const asked = result.retryAfterMs ?? 0;
       const leave =
         tried.outcome === "timed-out" ||
         (tried.outcome === "refused" && !isLast) ||
         asked > policy.maxDelayMs ||
+        breakers?.wouldAdmit(provider.name) === false ||
         n === policy.triesPerProvider - 1;
       if (leave) break;
       await clock.sleep(Math.max(asked, backoffMs(policy, n, random)), signal);
-      if (signal?.aborted) return { result, tries };
+      if (signal?.aborted) return { result, tries, skips };
     }
   }
-  if (last === undefined) throw new RangeError("a call needs at least one provider");
-  return { result: last, tries };
+  return { result: last ?? unavailable(providers, breakers), tries, skips };
+}
+
+/** The answer to a call that every provider was passed over for: come back when the first may be up. */
+function unavailable(
+  providers: readonly Provider[],
+  breakers: Breakers | undefined,
+): ProviderResult {
+  const waits = providers.map((provider) => breakers?.waitMs(provider.name) ?? 0);
+  return {
+    ok: false,
+    status: UNAVAILABLE,
+    message: "Every provider for this model is failing. The gateway is waiting to try them again.",
+    latencyMs: 0,
+    retryAfterMs: Math.min(...waits),
+  };
 }
