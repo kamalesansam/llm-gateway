@@ -1,4 +1,5 @@
-import { rescued, type Replay, type Tally, type Traced } from "./sim/replay.ts";
+import { rescued, type Closure, type Replay, type Tally, type Traced } from "./sim/replay.ts";
+import { outageCost } from "./sim/results.ts";
 import { CALLERS, LINES, SCENARIO, type CallerName } from "./sim/scenario.ts";
 
 /** HTML for every drawing on the page. The build writes it into index.html and the page reuses it. */
@@ -9,9 +10,10 @@ const MID = 20;
 
 /**
  * The shape of a tick: above the line (answered), the same in two pieces (answered on a later try),
- * short below the line (refused or failed), or across it (held at the gate).
+ * short below the line (refused or failed), across it (held at the gate), or hanging above it
+ * without touching (passed over a closed line).
  */
-export type TickKind = "up" | "broken" | "down" | "across";
+export type TickKind = "up" | "broken" | "down" | "across" | "above";
 
 export interface Tick {
   readonly at: number;
@@ -26,6 +28,7 @@ const SPANS: Record<TickKind, readonly (readonly [number, number])[]> = {
   ],
   down: [[MID, 29]],
   across: [[8, 28]],
+  above: [[5, 13]],
 };
 
 function segment(tick: Tick): string {
@@ -34,9 +37,14 @@ function segment(tick: Tick): string {
 
 /**
  * One row of the graph. Ticks are grouped by the second they fall in, and each group carries its
- * second as --i so the stylesheet can bring the groups in from left to right.
+ * second as --i so the stylesheet can bring the groups in from left to right. While the line is
+ * closed its rail is drawn heavy.
  */
-export function track(ticks: readonly Tick[], label: string): string {
+export function track(
+  ticks: readonly Tick[],
+  label: string,
+  closures: readonly Closure[] = [],
+): string {
   const seconds = new Map<number, string[]>();
   for (const tick of ticks) {
     const second = Math.floor(tick.at / 1000);
@@ -45,16 +53,28 @@ export function track(ticks: readonly Tick[], label: string): string {
   const groups = [...seconds]
     .map(([second, paths]) => `<path style="--i:${second}" d="${paths.join("")}"/>`)
     .join("");
+  const closed = closures
+    .map(({ fromMs, toMs }) => {
+      const to = Math.min(toMs ?? SCENARIO.durationMs, SCENARIO.durationMs);
+      return `<path class="closed" style="--i:${Math.floor(fromMs / 1000)}" d="M${fromMs / 10} ${MID}H${to / 10}"/>`;
+    })
+    .join("");
   return (
     `<svg class="track" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" role="img" aria-label="${label}">` +
-    `<path class="rail" d="M0 ${MID}H${WIDTH}"/>${groups}</svg>`
+    `<path class="rail" d="M0 ${MID}H${WIDTH}"/>${closed}${groups}</svg>`
   );
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-function row(name: string, count: string, ticks: readonly Tick[], label: string): string {
-  return `<div class="row"><span class="row-name">${name}</span><span class="row-count num">${count}</span>${track(ticks, label)}</div>`;
+function row(
+  name: string,
+  count: string,
+  ticks: readonly Tick[],
+  label: string,
+  closures: readonly Closure[] = [],
+): string {
+  return `<div class="row"><span class="row-name">${name}</span><span class="row-count num">${count}</span>${track(ticks, label, closures)}</div>`;
 }
 
 const lost = (tally: Tally) => tally.refused + tally.failed;
@@ -87,6 +107,47 @@ function triesOn(line: string, replay: Replay): Tick[] {
   );
 }
 
+/** Every call that passed over one provider, at the moment it did. */
+function skipsOf(line: string, replay: Replay): Tick[] {
+  return replay.calls
+    .flatMap((call) => call.skips)
+    .filter((skip) => skip.provider === line)
+    .map((skip) => ({ at: skip.at, kind: "above" }));
+}
+
+/** When a line was closed and what passed over it, as a sentence for its drawing's label. */
+function closedText(closures: readonly Closure[], skips: number): string {
+  if (closures.length === 0) return "";
+  const spells = closures.map(({ fromMs, toMs }) =>
+    toMs === null
+      ? `from ${secondsText(fromMs)} to the end`
+      : `from ${secondsText(fromMs)} to ${secondsText(toMs)}`,
+  );
+  return ` Closed ${spells.join(" and ")}, when ${plural(skips, "call", "calls")} passed over it.`;
+}
+
+/** One provider's row: what it got, when it was closed and what passed over it. */
+function lineRow(name: string, line: string, replay: Replay, count: (ticks: Tick[]) => string) {
+  const ticks = triesOn(line, replay);
+  const failed = ticks.filter((tick) => tick.kind === "down").length;
+  const skips = skipsOf(line, replay);
+  const closures = replay.closures.filter((closure) => closure.line === line);
+  return row(
+    name,
+    count(ticks),
+    [...ticks, ...skips],
+    `${name}: ${plural(ticks.length - failed, "try", "tries")} answered and ${failed} refused or failed.${closedText(closures, skips.length)}`,
+    closures,
+  );
+}
+
+/** The outage, drawn twice on the same axis: the provider that is down, without a breaker and with. */
+export function outageRows(line: string, without: Replay, withBreaker: Replay): string {
+  const drawn = (name: string, replay: Replay) =>
+    lineRow(name, line, replay, () => `${outageCost(replay).wastedTries} tries wasted`);
+  return `<div class="pair"><h3>${line}</h3>${drawn("No breaker", without)}${drawn("Breaker", withBreaker)}</div>`;
+}
+
 /** The hero's rows: the gate, then one row for each provider. */
 export function graphRows(replay: Replay): string {
   const held = replay.calls.filter((call) => call.outcome === "held");
@@ -98,17 +159,12 @@ export function graphRows(replay: Replay): string {
       ? "No gateway, so no call is held."
       : `${plural(held.length, "call", "calls")} held at the gate.`,
   );
-  const lines = LINES.map((line) => {
-    const ticks = triesOn(line.name, replay);
-    const failed = ticks.filter((tick) => tick.kind === "down").length;
-    const answered = ticks.length - failed;
-    return row(
-      line.name,
-      `${answered} of ${ticks.length} tries answered`,
-      ticks,
-      `${line.name}: ${plural(answered, "try", "tries")} answered and ${failed} refused or failed.`,
-    );
-  });
+  const lines = LINES.map(({ name }) =>
+    lineRow(name, name, replay, (ticks) => {
+      const answered = ticks.filter((tick) => tick.kind !== "down").length;
+      return `${answered} of ${ticks.length} tries answered`;
+    }),
+  );
   return gate + lines.join("");
 }
 
@@ -161,12 +217,14 @@ export function strip(replay: Replay, selected: number): string {
   );
 }
 
-export const secondsText = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+/** The space does not break, so a unit never starts a line on its own. */
+export const secondsText = (ms: number) => `${(ms / 1000).toFixed(1)}\u00a0s`;
 
 export function outcomeText(call: Traced): string {
   if (call.outcome === "held") return "Held at the gate";
   if (rescued(call)) return `Answered on try ${call.tries.length}`;
   if (call.outcome === "answered") return `Answered by ${call.line}`;
+  if (call.line === null) return "Every line was closed";
   return call.outcome === "refused" ? `Refused by ${call.line}` : `Failed at ${call.line}`;
 }
 
@@ -176,15 +234,18 @@ const TROUBLE = {
   "timed-out": `gave no answer in ${SCENARIO.policy.timeoutMs / 1000} s`,
 } as const;
 
-/** What the providers did with a call, one clause for each provider it was sent to. */
+/** What became of a call, one clause for each provider it passed over or was sent to. */
 function journey(call: Traced): string {
   const clauses: string[] = [];
   for (const { name } of LINES.toSorted(
-    (a, b) => firstTry(call, a.name) - firstTry(call, b.name),
+    (a, b) => firstMet(call, a.name) - firstMet(call, b.name),
   )) {
     const tries = call.tries.filter((each) => each.provider === name);
     const last = tries.at(-1);
-    if (!last) continue;
+    if (!last) {
+      if (passedOver(call, name)) clauses.push(`${name} was closed, so it was passed over.`);
+      continue;
+    }
     const misses = tries.flatMap(({ outcome }) =>
       outcome === "answered" ? [] : [TROUBLE[outcome]],
     );
@@ -197,7 +258,13 @@ function journey(call: Traced): string {
   return `${clauses.join(" ")} ${end} ${secondsText(call.latencyMs)}.`;
 }
 
-function firstTry(call: Traced, line: string): number {
+const passedOver = (call: Traced, line: string) =>
+  call.skips.some((skip) => skip.provider === line);
+
+/** Where a provider comes in a call's story, by the first try there or by the skip. */
+function firstMet(call: Traced, line: string): number {
+  const skip = call.skips.find((each) => each.provider === line);
+  if (skip) return skip.afterTries - 0.5;
   const index = call.tries.findIndex((each) => each.provider === line);
   return index === -1 ? Infinity : index;
 }
@@ -229,7 +296,7 @@ export function steps(call: Traced, replay: Replay): [string, string, string] {
   return [
     first,
     `The bucket had a token to spend. After this call it held ${call.remaining}.`,
-    call.tries.length > 1 ? journey(call) : reached,
+    call.tries.length !== 1 || call.skips.length > 0 ? journey(call) : reached,
   ];
 }
 

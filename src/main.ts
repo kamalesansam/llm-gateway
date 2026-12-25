@@ -41,6 +41,7 @@ const earlier = need<HTMLButtonElement>("#earlier");
 const later = need<HTMLButtonElement>("#later");
 const nextAway = need<HTMLButtonElement>("#next-away");
 const nextRescued = need<HTMLButtonElement>("#next-rescued");
+const nextSkipped = need<HTMLButtonElement>("#next-skipped");
 const rateButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-rate]")];
 
 let rate: number | null = SCENARIO.defaultRate;
@@ -59,7 +60,10 @@ function showTicket(): void {
   earlier.disabled = selected === 0;
   later.disabled = selected === current.calls.length - 1;
   nextRescued.disabled = current.total.rescued === 0;
+  nextSkipped.disabled = !current.calls.some(passed);
 }
+
+const passed = (call: Traced) => call.skips.length > 0;
 
 async function choose(next: number | null, label: string): Promise<void> {
   rate = next;
@@ -149,5 +153,6 @@ function skipTo(wanted: (call: Traced) => boolean): void {
 
 nextAway.addEventListener("click", () => skipTo((call) => call.outcome !== "answered"));
 nextRescued.addEventListener("click", () => skipTo(rescued));
+nextSkipped.addEventListener("click", () => skipTo(passed));
 
 showTicket();

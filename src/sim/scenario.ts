@@ -1,3 +1,4 @@
+import type { BreakerConfig } from "../core/breaker.ts";
 import type { RetryPolicy } from "../core/route.ts";
 import type { Trouble } from "../providers/simulated.ts";
 import { mulberry32 } from "./random.ts";
@@ -37,6 +38,9 @@ const POLICY: RetryPolicy = {
   timeoutMs: 2000,
 };
 
+/** Short, to fit a stream of 30 seconds. The gateway's own default waits 30 seconds. */
+const BREAKER: BreakerConfig = { failures: 3, openMs: 2000 };
+
 /** Every figure of the generated stream in one place. The page and the README quote these. */
 export const SCENARIO = {
   seed: 20261223,
@@ -53,6 +57,7 @@ export const SCENARIO = {
   providerLatency: { minMs: 300, maxMs: 900 },
   trouble: TROUBLE,
   policy: POLICY,
+  breaker: BREAKER,
   /** A key's bucket holds this many seconds of its rate. */
   burstSeconds: 4,
   /** The per-key rates the page offers, in calls a second. The page opens on `defaultRate`. */

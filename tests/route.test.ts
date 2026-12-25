@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { Breakers } from "../src/core/breaker.ts";
 import { ManualClock } from "../src/core/clock.ts";
 import type { Provider, ProviderResult } from "../src/core/provider.ts";
 import { backoffMs, checkPolicy, route, type RetryPolicy } from "../src/core/route.ts";
@@ -128,6 +129,74 @@ describe("route", () => {
     for (const bad of [{ triesPerProvider: 0 }, { timeoutMs: 0 }, { baseDelayMs: -1 }])
       expect(() => checkPolicy({ ...policy, ...bad })).toThrow(RangeError);
     await expect(send([]).done()).rejects.toThrow(RangeError);
+  });
+});
+
+describe("route, with breakers", () => {
+  function sendAll(scripts: readonly (readonly Step[])[], failures: number, openMs = 5000) {
+    const clock = new ManualClock();
+    const lines = scripts.map((steps, index) => scripted(`P${index}`, steps, clock));
+    const breakers = new Breakers({ failures, openMs }, clock);
+    const providers = lines.map((line) => line.provider);
+    const caller = new AbortController();
+    const context = { clock, policy, breakers, random: () => 0.5, signal: caller.signal };
+    const one = () => route(providers, request, context);
+    return { clock, lines, caller, breakers, one, call: () => clock.run(one()) };
+  }
+
+  it("stops trying a provider the moment its breaker opens, then passes over it", async () => {
+    const { call, lines } = sendAll([[down], [good]], 2);
+    expect(outcomes((await call()).tries)).toEqual(["P0 failed", "P0 failed", "P1 answered"]);
+    const second = await call();
+    expect(outcomes(second.tries)).toEqual(["P1 answered"]);
+    expect(second.skips.map((skip) => skip.provider)).toEqual(["P0"]);
+    expect(lines[0]!.seen).toHaveLength(2);
+  });
+
+  it("sends one probe when the time is up, however many calls arrive with it", async () => {
+    const { call, one, lines, clock } = sendAll([[down, down, good], [good]], 2, 1000);
+    await call();
+    clock.set(2000);
+    const both = await clock.run(Promise.all([one(), one()]));
+    expect(both.map(({ tries }) => outcomes(tries))).toEqual([["P0 answered"], ["P1 answered"]]);
+    expect(lines[0]!.seen).toHaveLength(3);
+    expect(outcomes((await call()).tries)).toEqual(["P0 answered"]);
+  });
+
+  it("calls no one when every breaker is open, and says when the first may be up", async () => {
+    const { call, lines } = sendAll([[down], [down]], 1, 1000);
+    // P0 opens at 10 ms and P1 at 20 ms.
+    await call();
+    const { result, tries, skips } = await call();
+    expect(result).toMatchObject({ ok: false, status: 503, retryAfterMs: 990 });
+    expect(tries).toEqual([]);
+    expect(skips).toHaveLength(2);
+    expect(lines.map((line) => line.seen.length)).toEqual([1, 1]);
+  });
+
+  it("does not count a refusal, an invalid request or a caller that left as trouble", async () => {
+    for (const step of [
+      { status: 429, takesMs: 0 },
+      { status: 400, takesMs: 0 },
+    ]) {
+      const { call, lines } = sendAll([[step], [good]], 1);
+      await call();
+      await call();
+      expect(lines[0]!.seen).toHaveLength(2);
+    }
+    const left = sendAll([[{ status: 503, takesMs: 400 }], [good]], 1);
+    const work = left.one();
+    await left.clock.advanceTo(100);
+    left.caller.abort();
+    await left.clock.run(work);
+    expect(left.breakers.wouldAdmit("P0")).toBe(true);
+  });
+
+  it("waits for a provider over its limit when the only other one is passed over", async () => {
+    const limited: Step = { status: 429, takesMs: 0, retryAfterMs: 400 };
+    const { call } = sendAll([[limited, limited, good], [down]], 1);
+    expect(outcomes((await call()).tries)).toEqual(["P0 refused", "P1 failed"]);
+    expect(outcomes((await call()).tries)).toEqual(["P0 refused", "P0 answered"]);
   });
 });
 

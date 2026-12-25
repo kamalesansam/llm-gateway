@@ -53,6 +53,7 @@
             <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 3V8M6 14V20" /></svg>Answered on a later try</li>
             <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 20V29" /></svg>Refused or failed</li>
             <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 8V28" /></svg>Held at the gate</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="closed" d="M0 20H12" /><path d="M6 5V13" /></svg>Line closed, call passed over</li>
           </ul>
         </figure>
 
@@ -116,6 +117,29 @@
         </div>
       </section>
 
+      <section class="outage" aria-labelledby="outage-title">
+        <div class="copy">
+          <h2 id="outage-title">A line that keeps failing is closed</h2>
+          <p>
+            Line A is down for <!--slot:down-seconds--> seconds. Without a circuit breaker, the gateway goes on calling
+            it and wastes <!--slot:wasted-without--> tries. With one, it wastes <!--slot:wasted-with-->. It stops after
+            <!--slot:breaker-failures--> failures in a row and passes the next calls straight to Line B. After
+            <!--slot:breaker-seconds--> seconds it lets one call through, to see if the line is back. If that call fails, the
+            wait starts again.
+          </p>
+        </div>
+        <div class="pairs"><!--slot:outage--></div>
+        <div class="copy">
+          <p>
+            It costs something too. The gateway learns that a line is back only when it looks, so Line A stayed closed
+            for <!--slot:closed-late--> after it had recovered. Both ways, every call that got past the gate is
+            answered. The breaker saves wasted tries, and a little time. The slowest answer to a call
+            meant for Line A in the outage took <!--slot:outage-slowest-with-->, against
+            <!--slot:outage-slowest-without-->.
+          </p>
+        </div>
+      </section>
+
       <section class="why" aria-labelledby="why-title">
         <div class="copy">
           <h2 id="why-title">Why it matters</h2>
@@ -147,6 +171,7 @@
             <button type="button" class="textbtn" id="later">Later call</button>
             <button type="button" class="textbtn" id="next-away">Next call turned away</button>
             <button type="button" class="textbtn" id="next-rescued">Next call sent again</button>
+            <button type="button" class="textbtn" id="next-skipped">Next call passed over</button>
           </div>
         </div>
         <div class="ticket on-page" id="ticket" aria-live="polite"><!--slot:ticket--></div>
@@ -170,8 +195,8 @@
           </li>
           <li>
             <span class="step">A circuit breaker for each provider</span>
-            <span class="state">Next</span>
-            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/3">Issue 3</a>
+            <span class="state">Shipped</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/pull/14">Pull request 14</a>
           </li>
           <li>
             <span class="step">Usage and a budget for each key</span>

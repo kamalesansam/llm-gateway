@@ -1,7 +1,8 @@
+import type { BreakerConfig } from "../core/breaker.ts";
 import { ManualClock } from "../core/clock.ts";
 import { createGateway, type GatewayEvent, type KeyConfig, type Outcome } from "../core/gateway.ts";
 import type { Provider } from "../core/provider.ts";
-import type { Try } from "../core/route.ts";
+import type { Skip, Try } from "../core/route.ts";
 import { simulated } from "../providers/simulated.ts";
 import { mulberry32 } from "./random.ts";
 import { CALLERS, LINES, SCENARIO, type Call, type CallerName } from "./scenario.ts";
@@ -13,6 +14,8 @@ export interface Traced extends Call {
   readonly line: string | null;
   /** Every time the call was sent to a provider. */
   readonly tries: readonly Try[];
+  /** Every provider the call passed over because its breaker was open. */
+  readonly skips: readonly Skip[];
   /** Tokens left in the caller's bucket after the call. Null when there is no gateway. */
   readonly remaining: number | null;
   readonly retryAfterMs: number;
@@ -30,10 +33,19 @@ export interface Tally {
   readonly failed: number;
 }
 
+/** A spell in which a provider's breaker let nothing through but its probes. */
+export interface Closure {
+  readonly line: string;
+  readonly fromMs: number;
+  /** When a probe was answered, or null if none was before the replay ended. */
+  readonly toMs: number | null;
+}
+
 export interface Replay {
   /** Calls a second allowed for each key, or null when the stream went straight to the providers. */
   readonly rate: number | null;
   readonly calls: readonly Traced[];
+  readonly closures: readonly Closure[];
   readonly byCaller: Readonly<Record<CallerName, Tally>>;
   readonly total: Tally;
 }
@@ -78,7 +90,7 @@ async function play(
   clock: ManualClock,
   stream: readonly Call[],
   send: (call: Call) => { settled: Promise<Traced>; started: Promise<unknown> },
-): Promise<Replay> {
+): Promise<Omit<Replay, "closures">> {
   const pending: Promise<Traced>[] = [];
   for (const call of stream) {
     await clock.advanceTo(call.at);
@@ -94,11 +106,11 @@ async function play(
 }
 
 /** The stream sent straight to the providers, every caller on the same account, one try for each call. */
-export function replayDirect(stream: readonly Call[]): Promise<Replay> {
+export async function replayDirect(stream: readonly Call[]): Promise<Replay> {
   const clock = new ManualClock();
   const lines = providers(clock);
   const home = new Map<string, Provider>(LINES.map((line, index) => [line.model, lines[index]!]));
-  return play(null, clock, stream, (call) => {
+  const played = await play(null, clock, stream, (call) => {
     const line = home.get(call.model)!;
     const settled = line
       .complete({ model: call.model, messages: [{ role: "user", content: "Generated call." }] })
@@ -110,6 +122,7 @@ export function replayDirect(stream: readonly Call[]): Promise<Replay> {
           ...call,
           outcome,
           line: line.name,
+          skips: [],
           tries: [{ at: call.at, provider: line.name, outcome, status, latencyMs }],
           remaining: null,
           retryAfterMs: result.ok ? 0 : (result.retryAfterMs ?? 0),
@@ -118,13 +131,19 @@ export function replayDirect(stream: readonly Call[]): Promise<Replay> {
       });
     return { settled, started: Promise.resolve() };
   });
+  return { ...played, closures: [] };
 }
 
 /**
  * The same stream through the gateway: real HTTP requests handed to the same `handle` the server
  * uses, on a clock that only the replay moves. The replay's callers do not try again themselves.
+ * With `breaker` null, no provider is ever left alone.
  */
-export function replayThroughGateway(stream: readonly Call[], rate: number): Promise<Replay> {
+export async function replayThroughGateway(
+  stream: readonly Call[],
+  rate: number,
+  breaker: BreakerConfig | null = SCENARIO.breaker,
+): Promise<Replay> {
   const clock = new ManualClock();
   const limit = { capacity: rate * SCENARIO.burstSeconds, refillPerSecond: rate };
   const keys = new Map<string, KeyConfig>(
@@ -140,6 +159,7 @@ export function replayThroughGateway(stream: readonly Call[], rate: number): Pro
   }));
   // An app sends one call at a time, so its name and the arrival time tell every event apart.
   const events = new Map<string, GatewayEvent>();
+  const closures: Closure[] = [];
   const gateway = createGateway({
     keys,
     providers: watched,
@@ -150,11 +170,18 @@ export function replayThroughGateway(stream: readonly Call[], rate: number): Pro
       ]),
     ),
     policy: SCENARIO.policy,
+    breaker,
+    onBreaker: ({ at, provider, from, to }) => {
+      if (from === "closed") closures.push({ line: provider, fromMs: at, toMs: null });
+      if (to !== "closed") return;
+      const open = closures.findIndex((each) => each.line === provider && each.toMs === null);
+      closures[open] = { ...closures[open]!, toMs: at };
+    },
     random: mulberry32(SCENARIO.seed),
     clock,
     onEvent: (event) => events.set(`${event.key} ${event.at}`, event),
   });
-  return play(rate, clock, stream, (call) => {
+  const played = await play(rate, clock, stream, (call) => {
     const started = new Promise<void>((resolve) => (reached = resolve));
     const settled = gateway
       .handle(
@@ -173,9 +200,11 @@ export function replayThroughGateway(stream: readonly Call[], rate: number): Pro
       .then((): Traced => {
         const event = events.get(`${call.caller} ${call.at}`);
         if (!event) throw new Error(`call ${call.id} left no event`);
-        const { outcome, provider, tries, remaining, retryAfterMs, latencyMs } = event;
-        return { ...call, outcome, line: provider, tries, remaining, retryAfterMs, latencyMs };
+        const { outcome, provider, tries, skips, remaining, retryAfterMs, latencyMs } = event;
+        const how = { outcome, line: provider, tries, skips };
+        return { ...call, ...how, remaining, retryAfterMs, latencyMs };
       });
     return { settled, started };
   });
+  return { ...played, closures };
 }
