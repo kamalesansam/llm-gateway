@@ -1,6 +1,6 @@
 # llm-gateway
 
-A gateway that sits between your apps and the language models they call, gives every app its own rate limit, and sends a call to another provider when one fails.
+A gateway that sits between your apps and the language models they call, gives every app its own rate limit, sends a call to another provider when one fails, and stops calling a provider that keeps failing.
 
 **Live demo:** https://kamalesansam.github.io/llm-gateway/
 
@@ -10,13 +10,14 @@ A gateway that sits between your apps and the language models they call, gives e
 
 A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One batch job that sends a burst can spend all of it, and then the app a customer is waiting on gets a 429. A gateway gives each app a key and each key its own allowance: the busy job is told how long to wait, and the others never notice.
 
-Providers also slow down, drop calls and go dark. Without a gateway each app has to handle that itself. The gateway tries a failed call again, abandons one that takes too long, and falls back to the next provider that serves the model.
+Providers also slow down, drop calls and go dark. Without a gateway each app has to handle that itself. The gateway tries a failed call again, abandons one that takes too long, and falls back to the next provider that serves the model. A provider that keeps failing is left alone for a while, so calls stop paying to find out that it is down.
 
 ## What it does
 
 - Serves `POST /v1/chat/completions` and `GET /v1/models` in the OpenAI wire format, with errors in the same format, so an existing client only changes its base address and key.
 - Keeps a token bucket for each gateway key. A call over the limit gets a 429 with `retry-after`, and every answer carries `x-ratelimit-limit-requests`, `x-ratelimit-remaining-requests` and `x-ratelimit-reset-requests`.
 - Sends each model to its providers in priority order. A failed call is tried again after a backoff with jitter, a slow one is abandoned at the timeout, and either way the next provider gets it. `x-gateway-provider` and `x-gateway-tries` say who answered and after how many tries.
+- Keeps a circuit breaker for each provider. After a run of failures its calls go straight to the next provider, and one probe at a time finds out when it is back. When every provider for a model is being left alone, the call gets a 503 with `retry-after` at once.
 - Keeps every provider behind one small interface. Two adapters ship: any OpenAI-compatible upstream, and a simulated provider with a scripted limit and scripted trouble for tests and the demo.
 - Replays a seeded stream of generated calls through that same code, in Node and in the browser.
 
@@ -30,10 +31,21 @@ The stream is generated and the providers are simulated. 166 calls arrive over 3
 | --- | --- | --- | --- |
 | `helpdesk` calls answered | 20 of 30 | 30 of 30 | `results/replay.json` |
 | `search` calls answered | 29 of 40 | 40 of 40 | `results/replay.json` |
-| Success rate of the two | 70.0% | 100%, with 13 of the 70 answered on a later try | `results/replay.json` |
+| Success rate of the two | 70.0% | 100%, with 11 of the 70 answered on a later try | `results/replay.json` |
 | Time to answer for the two: median, p95, slowest | 0.7 s, 8.0 s, 8.0 s | 0.6 s, 2.3 s, 2.9 s | `results/replay.json` |
 | `nightly-batch` calls answered | 43 of 96 | 23 of 96, the other 73 held with `retry-after` | `results/replay.json` |
 | Calls lost to a provider, refused or failed | 74 | 0 | `results/replay.json` |
+
+The circuit breaker, on the same stream at 2 calls a second, for the 5 seconds Line A is down. It opens after 3 failures in a row and sends a probe after 2 s:
+
+| Measure | No breaker | Breaker | Source |
+| --- | --- | --- | --- |
+| Tries wasted on Line A while it is down | 10 | 4 | `results/replay.json` |
+| Calls that passed over Line A | 0 | 4 | `results/replay.json` |
+| Time to answer for the 5 calls meant for Line A: median, slowest | 0.8 s, 1.0 s | 0.8 s, 0.8 s | `results/replay.json` |
+| Line A left alone after it had recovered | 0 s | 2.9 s | `results/replay.json` |
+
+Every call that got past the gate is answered either way: the fallback does that. The breaker saves wasted calls and a little time, and it gives something back, since a line is only found to be up when a probe is due.
 
 The limit is a trade. At 1 call a second `search`, which asks for more than that, has 7 of its own calls held. At 5 a second the batch job gets enough through that 28 calls are refused by both providers, 6 of them from the two steady apps: a fallback cannot help when both are full. The file holds all three.
 
@@ -45,7 +57,7 @@ Every number here comes from `npm run replay`, which rebuilds `results/replay.js
 flowchart LR
   A[App with a gateway key] --> B[Gateway: key, token bucket, route by model]
   B -->|held: 429 and retry-after| A
-  B --> R[Try, back off, fall back]
+  B --> R[Try, back off, fall back, skip an open breaker]
   R --> C[Provider interface]
   C --> D[OpenAI-compatible upstream]
   C --> E[Simulated provider]
@@ -53,6 +65,9 @@ flowchart LR
 
 - **The core is pure.** `src/core/token-bucket.ts` is three functions over a state and a time. `src/core/gateway.ts` takes a `Request` and returns a `Response`, and never reads the system clock: the clock and the providers are passed in. That is why the same `handle` runs behind the HTTP server, in the tests on a clock that only moves when told to, and in the browser tab for the demo.
 - **When to try again.** `src/core/route.ts` holds the rules. A failure (no connection, 408 or 5xx) is tried again on the same provider, then on the next. A provider over its own limit is left at once, and only the last in the list is waited for, for as long as its `retry-after` asks and never past the longest wait allowed. A request the provider calls invalid is not repeated.
+- **A breaker is a small state machine.** `src/core/breaker.ts` is pure functions over a state and a time, like the bucket: closed, open, and half-open with one probe out. Every change of state starts a new turn, and a result is counted only if its try was sent in the current one, so a slow failure from before the outage cannot close or open anything after it. A 429 or a 400 is not a failure, because a provider that turns a call down is up. A probe whose caller hangs up proves nothing, and the next call becomes the probe.
+- **A retry asks the breaker too.** If the first try of a call opens it, the call moves on at once and skips the backoff. If every other provider is being left alone, one that is only over its limit is waited for.
+- **The breaker's settings are a choice.** The default is 5 failures and 30 s; `breaker` in the gateway's config changes them or turns breakers off. The state is kept in memory, so two gateway processes each learn about an outage for themselves.
 - **Full jitter.** Each wait is a random time between 0 and a ceiling that doubles, so calls that failed together do not come back together.
 - **A timeout can cost twice.** An abandoned try is aborted, but the provider may already have done the work and billed it. So a timed-out call moves to the next provider and never goes back to the slow one.
 - **One bucket token for each call**, however many tries it takes. The providers see the extra tries; the app does not pay for them.
@@ -62,7 +77,7 @@ flowchart LR
 - **zod 4** reads the request, and passes fields it does not know through to the provider untouched.
 - **A provider's own 429 stays a 429** with its wait, under a different error type, so a client can tell "your key is over its limit" from "the provider is".
 
-Tools: TypeScript 7 in strict mode on Node 26, Vite 8 for the demo, Vitest 5 and fast-check 5 for the tests (the bucket and the retry rules run on generated sequences: no call is sent again after an answer, and the tries never pass the limit), oxlint and oxfmt.
+Tools: TypeScript 7 in strict mode on Node 26, Vite 8 for the demo, Vitest 5 and fast-check 5 for the tests (the bucket, the retry rules and the breaker run on generated sequences: no call is sent again after an answer, the tries never pass the limit, and there are never two probes out), oxlint and oxfmt.
 
 ## Design
 
@@ -96,8 +111,7 @@ To call a real upstream, also set `UPSTREAM_BASE_URL`, `UPSTREAM_API_KEY` and `U
 
 ## What is next
 
-1. [#3](https://github.com/kamalesansam/llm-gateway/issues/3) A circuit breaker for each provider.
-2. [#4](https://github.com/kamalesansam/llm-gateway/issues/4) Usage accounting and a budget for each key.
-3. [#5](https://github.com/kamalesansam/llm-gateway/issues/5) A load test of the gateway itself.
-4. [#6](https://github.com/kamalesansam/llm-gateway/issues/6) A learned router, reproduced from the RouteLLM paper.
-5. [#7](https://github.com/kamalesansam/llm-gateway/issues/7) A recorded run against a real provider.
+1. [#4](https://github.com/kamalesansam/llm-gateway/issues/4) Usage accounting and a budget for each key.
+2. [#5](https://github.com/kamalesansam/llm-gateway/issues/5) A load test of the gateway itself.
+3. [#6](https://github.com/kamalesansam/llm-gateway/issues/6) A learned router, reproduced from the RouteLLM paper.
+4. [#7](https://github.com/kamalesansam/llm-gateway/issues/7) A recorded run against a real provider.
