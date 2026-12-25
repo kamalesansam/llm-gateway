@@ -261,10 +261,12 @@ function journey(call: Traced): string {
 const passedOver = (call: Traced, line: string) =>
   call.skips.some((skip) => skip.provider === line);
 
-/** When a call first met a provider, by being sent to it or by passing it over. */
+/** Where a provider comes in a call's story, by the first try there or by the skip. */
 function firstMet(call: Traced, line: string): number {
-  const met = [...call.skips, ...call.tries].filter((each) => each.provider === line);
-  return Math.min(...met.map((each) => each.at), Infinity);
+  const skip = call.skips.find((each) => each.provider === line);
+  if (skip) return skip.afterTries - 0.5;
+  const index = call.tries.findIndex((each) => each.provider === line);
+  return index === -1 ? Infinity : index;
 }
 
 /** The three steps of one call, in plain words, with the call's own numbers. */

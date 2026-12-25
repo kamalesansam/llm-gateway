@@ -311,3 +311,62 @@ Verdict: PASS
 - The 390 and 1280 px screenshots in `docs/specs/screenshots/` were not retaken and still show the old sentence. Retake them before merging.
 - After a mouse click or a drag the amber focus ring appears round the strip and stays, because the script moves focus to the slider. The ring is meant for the keyboard. Passing `focusVisible: false` to that `focus` call would keep it away where the browser supports it.
 - Still to try on a real iPhone: a drag from an empty part of the strip, a page scroll that starts on it, and the slider under VoiceOver. The strip's drawing is replaced under the finger during a drag, which is the part most worth watching there.
+
+## Round 7, 2026-12-25
+
+Graded only what this branch changes and its neighbours: the closed line and the passed-over marks, the fifth legend entry, the section "A line that keeps failing is closed", the fifth picker and its ticket text, the roadmap row and the README's new text. Tested on the built page with Playwright (Chromium) at 360, 390 and 1280 px, with every one of the 166 calls opened at every limit, by keyboard, with JavaScript off and under reduced motion. The behaviour probe passes 245 of 245 checks at each width, the slider probe passes, and all 68 tests pass. The replay was also run again and its calls read one by one. Not tried on an iPhone.
+
+### Checklist
+
+- A1 PASS: no breach of rules 1 to 45 in the diff.
+- A2 PASS: the closed line and its marks use the existing pale ground token; no new colour.
+- A3 PASS: the new section uses the shipped faces and weights; counts are tabular; nothing is under 12 px.
+- A4 FAIL: every figure in the new section matches `results/replay.json`, but two statements in the README are untrue (failures 1 and 2) and one ticket tells its call in the wrong order (failure 3).
+- A5 PASS: both outage rows are drawn from the replay itself.
+- B1 PASS: the 390 and 1280 px screenshots match the live page.
+- B2 PASS: no sideways scroll at the three widths; every control is at least 44 px tall, the new picker included.
+- B4 PASS: nothing animates in `dvh`; no height rule changed.
+- C1 PASS: the script is about 31.1 KB gzipped against 40 KB.
+- C3 PASS: the load drawing, the heavy stroke included, animates opacity only and ends at 3.97 s.
+- C4 PASS: run here, Lighthouse 13.9.1 mobile performance 100, largest paint 0.8 s, layout shift 0.003, blocking time 0 ms.
+- D1 PASS: the new section does not wait for a scroll, and with JavaScript off it is complete.
+- D2 PASS: no animation runs under reduced motion.
+- D3 PASS: page height stays 6136, 5918 and 5100 px at 360, 390 and 1280 px for every call at every limit. With no gateway the fifth picker is disabled and keeps its place.
+- D4 PASS: the new picker has the text button's underline and nothing else.
+- E1 FAIL: failure 3 is open.
+- E2 PASS: at 390 px the closed stretch and the four marks above it read clearly against the thin rail, and the pair shows the difference before the text does.
+- E3 PASS: Enter on the new picker moves through the calls passed over and wraps; the amber outline is 2 px at 2 px offset. Each drawing's label gives the closed time and the number of calls that passed over.
+- F1 FAIL: criteria 2 and 3 to 10 hold on the page, but the spec's text for a ticket that passed over a closed line is not met at 5 a second (failure 3).
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### Acceptance criteria touched
+
+- 1 PASS: headline, standfirst and the top of the graph are on the first screen at 390 px; no sideways scroll at 360 px.
+- 2 PASS: the page's outage figures (5 s, 10, 4, 3 failures, 2 s, 2.9 s, 0.8 s, 1.0 s) match the file and the scenario, and the build now guards five more claims.
+- 3 PASS: each limit redraws the graph, table and ticket at a fixed page height.
+- 4 PASS: the slider and five pickers work; the ticket keeps its height for every call.
+- 5 PASS: the closed line is told by weight and the passed-over call by shape; amber is only on the button and the ring.
+- 6 PASS: 3.97 s, opacity only, absent under reduced motion.
+- 7 PASS: 44 px or more, and reachable by keyboard.
+- 8 PASS: 100, layout shift 0.003.
+- 9 PASS: the closed stretch runs from 19.7 to 25.9 s and the marks sit at 20.3, 21.7, 23.5 and 24.5 s, as in the replay; 10 and 4 are the file's counts.
+- 10 PASS: see "Told apart".
+
+### Reviewer's own lines
+
+- Told apart: yes. The heavy closed stretch on a train graph takes the page further from every sibling's first screen.
+- Refined: yes. The type reads as luxury: a light, high-contrast serif at regular weight over a quiet sans. Nothing is heavy, blocky or like a game, and the 3 px stroke stays a line.
+
+Verdict: FAIL
+
+1. README, breaker table: the lead-in says the table is "for the 5 seconds Line A is down", and the row "Calls that passed over Line A" says 4. Only 2 of the 4 passed over it in those seconds (20.3 and 21.7 s). The other 2 came at 23.5 and 24.5 s, after it had recovered. `skips` is counted over the whole stream. Change the row to "Calls that passed over Line A, 2 of them after it had recovered", or move the time out of the lead-in and into the rows it is true of. Unblocks A4.
+2. README, "What it does": "the call gets a 503 with `retry-after` at once" is not always true. While a provider's probe is out, `Breakers.waitMs` returns 0, `unavailable` in `src/core/route.ts` takes the smallest wait, and `src/core/gateway.ts` sends no `retry-after` for 0. Reproduced with one provider: 503 with `retry-after: 5` while open, then 503 with no header while the probe was out. Send at least 1 second whenever every provider was passed over, and add a test with a probe out. Unblocks A4.
+3. Ticket at 5 a second, call 166: it reads "Line A answered. Line B was closed, so it was passed over. That took 0.6 s." The call passed over Line B first and then went to Line A. Both happen at the same millisecond, so `firstMet` in `src/render.ts` ties and the sort falls back to the order of `LINES`. On a tie put the provider that was passed over before the one that was tried last, or sort by the model's own provider order, and test it with a `brook-small` call. Unblocks A4, E1, F1.
+
+### Notes, not failed
+
+- The roadmap row links to pull request 14, which does not exist yet. The newest number is 13, so it is right only if the next issue or pull request opened is this one. Check the link before merging.
+- At 390 by 844 the fifth legend entry falls below the first screen (the legend ends at 880 px), so the heavy line is seen before its key.
+- "After 2 seconds it lets one call through" does not say what follows when that call fails, which is what happens here at 22.6 s. "If that call fails, it waits again" would explain the fourth wasted try and the long closed stretch.
+- "What the breaker saves is the calls, and the time to find out again that nobody is there" is the hardest sentence in the section. Two short ones would read better. The median is 0.8 s both ways, as the README says and the page does not.
+- README: "a slow failure from before the outage cannot close or open anything after it" is loose. The code guards against a try sent before the breaker last changed state, not before the outage. Say "from before the breaker opened".

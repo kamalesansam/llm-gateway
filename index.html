@@ -124,7 +124,8 @@
             Line A is down for <!--slot:down-seconds--> seconds. Without a circuit breaker, the gateway goes on calling
             it and wastes <!--slot:wasted-without--> tries. With one, it wastes <!--slot:wasted-with-->. It stops after
             <!--slot:breaker-failures--> failures in a row and passes the next calls straight to Line B. After
-            <!--slot:breaker-seconds--> seconds it lets one call through, to see if the line is back.
+            <!--slot:breaker-seconds--> seconds it lets one call through, to see if the line is back. If that call fails, the
+            wait starts again.
           </p>
         </div>
         <div class="pairs"><!--slot:outage--></div>
@@ -132,7 +133,8 @@
           <p>
             It costs something too. The gateway learns that a line is back only when it looks, so Line A stayed closed
             for <!--slot:closed-late--> after it had recovered. Both ways, every call that got past the gate is
-            answered. What the breaker saves is the calls, and the time to find out again that nobody is there: the slowest answer to a call meant for Line A in the outage took <!--slot:outage-slowest-with-->, against
+            answered. The breaker saves calls that cannot be answered, and a little time. The slowest answer to a call
+            meant for Line A in the outage took <!--slot:outage-slowest-with-->, against
             <!--slot:outage-slowest-without-->.
           </p>
         </div>

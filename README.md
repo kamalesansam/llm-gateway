@@ -36,12 +36,12 @@ The stream is generated and the providers are simulated. 166 calls arrive over 3
 | `nightly-batch` calls answered | 43 of 96 | 23 of 96, the other 73 held with `retry-after` | `results/replay.json` |
 | Calls lost to a provider, refused or failed | 74 | 0 | `results/replay.json` |
 
-The circuit breaker, on the same stream at 2 calls a second, for the 5 seconds Line A is down. It opens after 3 failures in a row and sends a probe after 2 s:
+The circuit breaker, on the same stream at 2 calls a second, around the 5 seconds Line A is down. It opens after 3 failures in a row and sends a probe after 2 s:
 
 | Measure | No breaker | Breaker | Source |
 | --- | --- | --- | --- |
 | Tries wasted on Line A while it is down | 10 | 4 | `results/replay.json` |
-| Calls that passed over Line A | 0 | 4 | `results/replay.json` |
+| Calls that passed over Line A, before its recovery was noticed | 0 | 4, of which 2 came after it was back | `results/replay.json` |
 | Time to answer for the 5 calls meant for Line A: median, slowest | 0.8 s, 1.0 s | 0.8 s, 0.8 s | `results/replay.json` |
 | Line A left alone after it had recovered | 0 s | 2.9 s | `results/replay.json` |
 
@@ -65,7 +65,7 @@ flowchart LR
 
 - **The core is pure.** `src/core/token-bucket.ts` is three functions over a state and a time. `src/core/gateway.ts` takes a `Request` and returns a `Response`, and never reads the system clock: the clock and the providers are passed in. That is why the same `handle` runs behind the HTTP server, in the tests on a clock that only moves when told to, and in the browser tab for the demo.
 - **When to try again.** `src/core/route.ts` holds the rules. A failure (no connection, 408 or 5xx) is tried again on the same provider, then on the next. A provider over its own limit is left at once, and only the last in the list is waited for, for as long as its `retry-after` asks and never past the longest wait allowed. A request the provider calls invalid is not repeated.
-- **A breaker is a small state machine.** `src/core/breaker.ts` is pure functions over a state and a time, like the bucket: closed, open, and half-open with one probe out. Every change of state starts a new turn, and a result is counted only if its try was sent in the current one, so a slow failure from before the outage cannot close or open anything after it. A 429 or a 400 is not a failure, because a provider that turns a call down is up. A probe whose caller hangs up proves nothing, and the next call becomes the probe.
+- **A breaker is a small state machine.** `src/core/breaker.ts` is pure functions over a state and a time, like the bucket: closed, open, and half-open with one probe out. Every change of state starts a new turn, and a result is counted only if its try was sent in the current one, so a slow failure from before the breaker opened changes nothing once it has. A 429 or a 400 is not a failure, because a provider that turns a call down is up. A probe whose caller hangs up proves nothing, and the next call becomes the probe.
 - **A retry asks the breaker too.** If the first try of a call opens it, the call moves on at once and skips the backoff. If every other provider is being left alone, one that is only over its limit is waited for.
 - **The breaker's settings are a choice.** The default is 5 failures and 30 s; `breaker` in the gateway's config changes them or turns breakers off. The state is kept in memory, so two gateway processes each learn about an outage for themselves.
 - **Full jitter.** Each wait is a random time between 0 and a ceiling that doubles, so calls that failed together do not come back together.
