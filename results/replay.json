@@ -60,6 +60,10 @@
       "maxDelayMs": 1000,
       "timeoutMs": 2000
     },
+    "breaker": {
+      "failures": 3,
+      "openMs": 2000
+    },
     "burstSeconds": 4,
     "rates": [
       1,
@@ -125,7 +129,7 @@
         "helpdesk": {
           "sent": 30,
           "answered": 30,
-          "rescued": 5,
+          "rescued": 3,
           "held": 0,
           "refused": 0,
           "failed": 0
@@ -150,7 +154,7 @@
       "total": {
         "sent": 166,
         "answered": 74,
-        "rescued": 11,
+        "rescued": 9,
         "held": 92,
         "refused": 0,
         "failed": 0
@@ -158,12 +162,12 @@
       "steady": {
         "sent": 70,
         "answered": 63,
-        "rescued": 11,
+        "rescued": 9,
         "held": 7,
         "refused": 0,
         "failed": 0,
         "successRate": 0.9,
-        "medianMs": 632,
+        "medianMs": 628,
         "p95Ms": 2309,
         "slowestMs": 2900
       }
@@ -174,7 +178,7 @@
         "helpdesk": {
           "sent": 30,
           "answered": 30,
-          "rescued": 5,
+          "rescued": 3,
           "held": 0,
           "refused": 0,
           "failed": 0
@@ -199,7 +203,7 @@
       "total": {
         "sent": 166,
         "answered": 93,
-        "rescued": 13,
+        "rescued": 11,
         "held": 73,
         "refused": 0,
         "failed": 0
@@ -207,12 +211,12 @@
       "steady": {
         "sent": 70,
         "answered": 70,
-        "rescued": 13,
+        "rescued": 11,
         "held": 0,
         "refused": 0,
         "failed": 0,
         "successRate": 1,
-        "medianMs": 588,
+        "medianMs": 596,
         "p95Ms": 2309,
         "slowestMs": 2900
       }
@@ -223,7 +227,7 @@
         "helpdesk": {
           "sent": 30,
           "answered": 28,
-          "rescued": 10,
+          "rescued": 8,
           "held": 0,
           "refused": 2,
           "failed": 0
@@ -248,7 +252,7 @@
       "total": {
         "sent": 166,
         "answered": 101,
-        "rescued": 46,
+        "rescued": 44,
         "held": 37,
         "refused": 28,
         "failed": 0
@@ -256,15 +260,36 @@
       "steady": {
         "sent": 70,
         "answered": 64,
-        "rescued": 24,
+        "rescued": 22,
         "held": 0,
         "refused": 6,
         "failed": 0,
         "successRate": 0.914,
-        "medianMs": 722,
+        "medianMs": 676,
         "p95Ms": 2309,
         "slowestMs": 2900
       }
     }
-  ]
+  ],
+  "outage": {
+    "line": "Line A",
+    "withBreaker": {
+      "calls": 5,
+      "wastedTries": 4,
+      "skips": 4,
+      "medianMs": 750,
+      "slowestMs": 814,
+      "closedFromMs": 19714,
+      "closedToMs": 25923
+    },
+    "withoutBreaker": {
+      "calls": 5,
+      "wastedTries": 10,
+      "skips": 0,
+      "medianMs": 750,
+      "slowestMs": 1027,
+      "closedFromMs": null,
+      "closedToMs": null
+    }
+  }
 }
