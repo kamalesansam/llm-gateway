@@ -80,7 +80,9 @@ describe("circuit breaker", () => {
     expect(breakers.admit("A")).toBeNull();
     expect(breakers.admit("B")).not.toBeNull();
     clock.set(1000);
-    breakers.settle("A", breakers.admit("A")!, "up");
+    const probe = breakers.admit("A")!;
+    expect(breakers.waitMs("A")).toBe(1000);
+    breakers.settle("A", probe, "up");
     expect(events.map(({ at, from, to }) => [at, from, to])).toEqual([
       [0, "closed", "open"],
       [1000, "open", "half-open"],

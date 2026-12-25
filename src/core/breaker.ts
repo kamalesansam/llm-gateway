@@ -72,6 +72,9 @@ export function settle(
   return failures >= config.failures ? open(now + config.openMs) : { ...state, failures };
 }
 
+/** The wait to suggest while a probe is out, when no one knows yet how it will end. */
+const PROBE_WAIT_MS = 1000;
+
 export interface BreakerEvent {
   readonly at: number;
   readonly provider: string;
@@ -109,9 +112,10 @@ export class Breakers {
     this.move(provider, settle(this.state(provider), this.config, verdict, turn, now));
   }
 
-  /** How long until an open breaker lets a probe through. 0 while a probe is out. */
+  /** How long a caller should wait before a provider that is being left alone may be up. */
   waitMs(provider: string): number {
     const state = this.state(provider);
+    if (state.kind === "half-open") return PROBE_WAIT_MS;
     return state.kind === "open" ? Math.max(0, state.until - this.clock.now()) : 0;
   }
 

@@ -36,6 +36,8 @@ export interface Try {
 export interface Skip {
   readonly at: number;
   readonly provider: string;
+  /** How many tries the call had made by then, since a try and a skip can share a millisecond. */
+  readonly afterTries: number;
 }
 
 export interface Routed {
@@ -157,7 +159,8 @@ export async function route(
     for (let n = 0; n < policy.triesPerProvider; n += 1) {
       const turn = breakers?.admit(provider.name);
       if (turn === null) {
-        if (n === 0) skips.push({ at: clock.now(), provider: provider.name });
+        if (n === 0)
+          skips.push({ at: clock.now(), provider: provider.name, afterTries: tries.length });
         break;
       }
       const { result, tried } = await sendOnce(provider, request, context);

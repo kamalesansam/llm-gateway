@@ -319,6 +319,30 @@ describe("gateway", () => {
     });
   });
 
+  it("still says how long to wait while the only provider's probe is out", async () => {
+    let calls = 0;
+    const down: Provider = {
+      name: "Down",
+      models: ["atlas-large"],
+      complete: () => {
+        calls += 1;
+        if (calls > 1) return new Promise(() => {});
+        return Promise.resolve({ ok: false, status: 500, message: "Down is down", latencyMs: 0 });
+      },
+    };
+    const breaker = { failures: 1, openMs: 500 };
+    const { chat, clock } = setup({ providers: () => [down], breaker });
+    await chat(hello);
+    clock.set(1000);
+    const probe = chat(hello);
+    clock.set(2000);
+    const response = await chat(hello);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("1");
+    await probe;
+    expect(calls).toBe(2);
+  });
+
   it("tries a failing provider on every call when breakers are turned off", async () => {
     const down = fixed("Down", ["atlas-large"], {
       ok: false,
