@@ -370,3 +370,70 @@ Verdict: FAIL
 - "After 2 seconds it lets one call through" does not say what follows when that call fails, which is what happens here at 22.6 s. "If that call fails, it waits again" would explain the fourth wasted try and the long closed stretch.
 - "What the breaker saves is the calls, and the time to find out again that nobody is there" is the hardest sentence in the section. Two short ones would read better. The median is 0.8 s both ways, as the README says and the page does not.
 - README: "a slow failure from before the outage cannot close or open anything after it" is loose. The code guards against a try sent before the breaker last changed state, not before the outage. Say "from before the breaker opened".
+
+## Round 8, 2026-12-25
+
+A short round on the new build: the three failures of round 7, the changed sentences and the neighbours. Tested with Playwright (Chromium) at 360, 390 and 1280 px, with all 166 calls opened at every limit, by keyboard, with JavaScript off and under reduced motion. The behaviour probe passes 245 of 245 checks at each width, and all 71 tests pass. Lighthouse was not run again. Lines not named here stand as graded in round 7.
+
+### Round 7 failures
+
+- 1 CLOSED as worded, with a new gap: "4, of which 2 came after it was back" is true (23.5 and 24.5 s), but the 2 is not in the file the row cites (failure 1 below).
+- 2 CLOSED: the same reproduction now gives a 503 with `retry-after: 1` while the probe is out, and `retry-after: 5` while the breaker is open. A test covers it.
+- 3 CLOSED: in the browser at 5 a second, call 166 reads "Line B was closed, so it was passed over. Line A answered. That took 0.6 s." Ordering by the tries made before the skip is right, and also holds for a refusal at 0 ms. Both orders are tested.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A4 FAIL: failures 1 and 2 below. The other changed sentences are true: a failed probe at 22.6 s does start the wait again, 0.8 s and 1.0 s match the file, and a result from before the breaker opened is ignored once it has.
+- B1 PASS: both screenshots were retaken; the 390 px one shows the new text.
+- B2 PASS: no sideways scroll at the three widths; controls are at least 44 px tall.
+- C1 PASS: the script is about 31.1 KB gzipped against 40 KB.
+- D3 PASS: page height stays 6161, 5943 and 5127 px at 360, 390 and 1280 px for every call at every limit.
+- E1 PASS: the ticket order is fixed.
+- E3 PASS: the fifth picker works by Enter and shows its amber outline.
+- F1 PASS: the ticket now follows the spec at every limit.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: FAIL
+
+1. README, breaker table: "of which 2 came after it was back" cites `results/replay.json`, which holds only `skips: 4`. Nothing there gives the 2, and no test would catch it going stale, though the README says a test guards every number. Round 7 suggested this wording and missed that. Add the count to `OutageCost` in `src/sim/results.ts`, for example `skipsAfter`, and rebuild the file, or drop the 2 from the row. Unblocks A4.
+2. Page and spec: "The breaker saves calls that cannot be answered, and a little time." comes straight after "every call that got past the gate is answered", so it seems to contradict it, and "saves calls" can be read as rescuing them. The section already calls these tries. Write "The breaker saves wasted tries, and a little time." Unblocks A4.
+
+## Round 9, 2026-12-25
+
+A short round: the two failures of round 8, the 404 page and the four retaken pictures. Tested with Playwright (Chromium) at 360, 390 and 1280 px; all 71 tests pass. Lines not named here stand as graded in rounds 7 and 8.
+
+### Round 8 failures
+
+- 1 CLOSED: `results/replay.json` now holds `lateSkips: 2` with the breaker and 0 without, counted in the code as skips at or after the end of the outage, and the test that rebuilds the file covers it. It backs the README's "of which 2 came after it was back".
+- 2 CLOSED: the page, the spec and the README all say the breaker saves wasted tries and a little time. That is true (10 against 4, and 1.0 s against 0.8 s) and no longer clashes with the sentence before it.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A4 PASS: every changed statement is true and backed by the file.
+- A5 PASS: all four pictures show the present hero, with the closed line and the same counts as the page.
+- B2 PASS: no sideways scroll on either page at the three widths; the 404 button is 48 px tall.
+- C2 PASS: the 404 picture is 40,893 bytes in AVIF and 65,336 in WebP, both under 120 KB.
+- D3 PASS: page height stays 6136, 5943 and 5127 px at 360, 390 and 1280 px through every limit.
+- E1 PASS: no finding from rounds 7 and 8 is left open.
+- E3 PASS: the 404 picture's alt text still describes it.
+- F1 PASS: criteria 2 and 9 hold.
+- F2 PASS: no TODO, placeholder or commented-out code.
+- G PASS: the share image is 1200 by 630 and holds the graph and all five legend entries. The 404 picture is 716 by 1760, exactly twice its stated 358 by 880, so it is not stretched, and its fifth legend entry is whole.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- The roadmap's link to pull request 14 still has to be checked once that pull request is open.

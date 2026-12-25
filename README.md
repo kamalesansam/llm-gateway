@@ -45,7 +45,7 @@ The circuit breaker, on the same stream at 2 calls a second, around the 5 second
 | Time to answer for the 5 calls meant for Line A: median, slowest | 0.8 s, 1.0 s | 0.8 s, 0.8 s | `results/replay.json` |
 | Line A left alone after it had recovered | 0 s | 2.9 s | `results/replay.json` |
 
-Every call that got past the gate is answered either way: the fallback does that. The breaker saves wasted calls and a little time, and it gives something back, since a line is only found to be up when a probe is due.
+Every call that got past the gate is answered either way: the fallback does that. The breaker saves wasted tries and a little time, and it gives something back, since a line is only found to be up when a probe is due.
 
 The limit is a trade. At 1 call a second `search`, which asks for more than that, has 7 of its own calls held. At 5 a second the batch job gets enough through that 28 calls are refused by both providers, 6 of them from the two steady apps: a fallback cannot help when both are full. The file holds all three.
 
