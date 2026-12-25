@@ -9,14 +9,15 @@ Show in one screen that a gateway with a limit for each key keeps one busy app f
 At rest, top to bottom:
 
 1. The headline in three lines, the standfirst and a text link to the source.
-2. The graph: a caption, then three rows (Gate, Line A, Line B), each a name, a count and a track of ticks on a 30 second axis. Under them the axis labels and a legend of the four tick shapes.
+2. The graph: a caption, then three rows (Gate, Line A, Line B), each a name, a count and a track of ticks on a 30 second axis. Under them the axis labels and a legend of the five tick shapes.
 3. "Each app may send" and four limit buttons, two by two. "2 a second" is pressed.
 4. A table: one row for each app, with sent, answered, held and lost.
 5. The proof: each app's calls drawn twice, with no gateway and through it, with the count answered beside each.
-6. Why it matters: two paragraphs.
-7. One call, step by step: a strip with every call and the chosen one marked, four text buttons, and the call's ticket on the pale ground.
-8. What is next: seven rows and the primary button.
-9. The credit.
+6. A line that keeps failing is closed: Line A drawn twice, with no breaker and with one, with the tries wasted beside each, between two short pieces of text.
+7. Why it matters: two paragraphs.
+8. One call, step by step: a strip with every call and the chosen one marked, five text buttons, and the call's ticket on the pale ground.
+9. What is next: seven rows and the primary button.
+10. The credit.
 
 On load the hero's ticks arrive from left to right in 4 s. On a tap of a limit button the graph, the table and the ticket are redrawn at that limit, at once. On a tap of a picker, or a tap or drag on the strip, the strip's mark moves and the ticket prints that call. Nothing else changes and nothing below moves.
 
@@ -35,7 +36,7 @@ Numbers written as {name} are filled by the build from the replay.
 - Caption: {calls} generated calls over {seconds} seconds, from three apps to two simulated providers. Time runs left to right. By script, Line B is slow from {slow-from} to {slow-to} s, Line A is down from {down-from} to {down-to} s, and Line B fails calls at random from {flaky-from} to {flaky-to} s.
 - Row names: Gate, Line A, Line B. Counts: "{n} held" or "No gate"; "{answered} of {tries} tries answered".
 - Axis: 0 s, 10 s, 20 s, 30 s.
-- Legend: Answered. Answered on a later try. Refused or failed. Held at the gate.
+- Legend: Answered. Answered on a later try. Refused or failed. Held at the gate. Line closed, call passed over.
 - Control label: Each app may send. Buttons: 1 a second, 2 a second, 5 a second, No gateway.
 - Table headers: App, Sent, Answered, Held, Lost. Rows: helpdesk, search, nightly-batch (the apps' own names, shown as data).
 - h2: The same calls, with and without the gateway
@@ -44,19 +45,24 @@ Numbers written as {name} are filled by the build from the replay.
 - Pair rows: No gateway, Gateway, each with "{answered} of {sent}".
 - The batch job pays for it. It gets {batch-through} answers where it had {batch-direct}, and its other {batch-held} calls are told how long to wait.
 - Every figure comes from one command, npm run replay, which rebuilds the stream from seed {seed} and writes results/replay.json. A test fails if that file and the code disagree. The calls are generated and the providers are simulated: each provider allows {provider-rate} calls a second across all apps, and its bad spells are scripted. With no gateway, each call is tried once.
+- h2: A line that keeps failing is closed
+- Line A is down for {down-seconds} seconds. Without a circuit breaker, the gateway goes on calling it and wastes {wasted-without} tries. With one, it wastes {wasted-with}. It stops after {breaker-failures} failures in a row and passes the next calls straight to Line B. After {breaker-seconds} seconds it lets one call through, to see if the line is back.
+- Pair: Line A. Rows: No breaker, Breaker, each with "{n} tries wasted".
+- It costs something too. The gateway learns that a line is back only when it looks, so Line A stayed closed for {closed-late} after it had recovered. Both ways, every call that got past the gate is answered. What the breaker saves is the calls, and the time to find out again that nobody is there: the slowest answer to a call meant for Line A in the outage took {outage-slowest-with}, against {outage-slowest-without}.
 - h2: Why it matters
 - A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help desk gets an error.
 - Providers have bad minutes too. They slow down, drop calls or go dark, and every app that calls them does the same. A gateway handles both in one place: each app has its own allowance, and a call that fails goes to a provider that works.
 - h2: One call, step by step
 - Drag along the stream, or tap it, to pick a call. Its ticket shows what the gateway did with it at the limit chosen above.
-- Pickers: Earlier call, Later call, Next call turned away, Next call sent again.
+- Pickers: Earlier call, Later call, Next call turned away, Next call sent again, Next call passed over.
 - Ticket facts: Call ("{n} of {calls}, at {t} s"), From, Asked for, Outcome ("Held at the gate", "Answered by {line}", "Answered on try {n}", "Refused by {line}", "Failed at {line}").
 - Ticket steps, through the gateway: "The key belongs to {app}. Its bucket holds {capacity} tokens and gains {rate} a second." Then "The bucket had a token to spend. After this call it held {n}." or "The bucket was empty. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} s." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "{model} runs on {line}, which failed. The app got an error." or "The call never reached a provider, so it used none of the provider's limit."
 - Third step of a call tried more than once: a clause for each provider in the order it was tried ("{line} failed twice.", "{line} was over its limit, then answered.", "{line} gave no answer in {timeout} s."), then "That took {n} s." or "No one answered. The app heard after {n} s."
+- Third step of a call that passed over a closed line: "{line} was closed, so it was passed over." in its place among the clauses above, then "{line} answered." and "That took {n} s."
 - Ticket steps, with no gateway: "With no gateway, {app} calls the provider on the account every app shares." "Nothing counts this app's calls apart from the others." Then the provider's step as above.
 - Answer times are simulated. No time is really spent.
 - h2: What is next
-- Rows: Limits for each key, and this replay (Shipped, Pull request 8). Retries, timeouts and a second provider to fall back on (Shipped, Pull request 12). A circuit breaker for each provider (Next, Issue 3). Usage and a budget for each key (Next, Issue 4). A load test of the gateway itself (Next, Issue 5). A learned router, rebuilt from the RouteLLM paper (Next, Issue 6). A recorded run against a real provider (Next, Issue 7).
+- Rows: Limits for each key, and this replay (Shipped, Pull request 8). Retries, timeouts and a second provider to fall back on (Shipped, Pull request 12). A circuit breaker for each provider (Shipped, Pull request 14). Usage and a budget for each key (Next, Issue 4). A load test of the gateway itself (Next, Issue 5). A learned router, rebuilt from the RouteLLM paper (Next, Issue 6). A recorded run against a real provider (Next, Issue 7).
 - Primary button: Read the source
 - Credit: A project by Sam Kamalesan. Code under the MIT licence. Old Standard TT and Overpass are set under the SIL Open Font Licence. The calls on this page are generated and the providers are simulated.
 - 404: This page does not exist. The link may be old, or the address may have a typo. Button: Back to the gateway. Picture: the page's first screen on a phone.
@@ -76,7 +82,7 @@ Input: one of four limits and one of the stream's calls. Output: the replay at t
 - Error, offline, slow network: after the page and its script have loaded there is no request to fail. Without the script the page still shows everything at the default limit.
 - No results: does not arise. "Next call turned away" always has a call to go to, since every limit leaves some call held or refused; the build's checks cover the default.
 - Permission denied: nothing asks for one.
-- "Next call sent again" with no gateway: no call is sent twice, so the button is disabled and invisible and keeps its place.
+- "Next call sent again" and "Next call passed over" with no gateway: there is no such call, so the buttons are disabled and invisible and keep their places.
 - Validation: there is no text input.
 - Success: the pressed button changes its border and weight, the drawings change in place, and a status line for screen readers says the new totals.
 
@@ -89,25 +95,28 @@ JS: under 40 KB gzipped (the gateway, its schema library and the page script). I
 1. At 390 px the first screen shows the headline, the standfirst and the top of the graph, with no sideways scroll at 360 px. (B1, B2)
 2. Every number on the page matches `results/replay.json`, and the build fails if a claim in the copy stops being true. (A4, A5)
 3. Pressing each limit redraws the graph, the table and the ticket, and the page's height does not change. (D3)
-4. The slider and the four pickers move the chosen call; the ticket has the same height for every call. (D3)
+4. The slider and the five pickers move the chosen call; the ticket has the same height for every call. (D3)
 5. States are told apart without colour, and amber appears only on the primary button and the focus ring. (A1, A2)
 6. The load drawing ends within 5 s, uses opacity only, and is absent under reduced motion. (C3, D1, D2)
 7. Every control is at least 44 px tall and reachable by keyboard with a visible focus ring. (B2, E3)
 8. Lighthouse mobile performance is 90 or more with no layout shift. (C4)
-9. The page could not be taken for any sibling in the control repo's `looks/`. (Told apart)
+9. The closed line and the calls that passed over it are drawn on the provider's row at the time they happened, and the two outage figures are the counts in `results/replay.json`. (A4, A5)
+10. The page could not be taken for any sibling in the control repo's `looks/`. (Told apart)
 
 ## Out of scope
 
-The circuit breaker, usage, a real provider. A way for the visitor to type their own stream.
+Usage, a real provider. A way for the visitor to type their own stream.
 
 ## Decisions taken
 
 - The rows are providers and the gate, and the apps appear in the table and the proof. One drawing cannot show both without colour.
-- The visitor drags along the strip or uses the four buttons. The strip is one 48 px slider, not a target for each tick: a tick is 1.5 px wide and a tap target is 44.
+- The visitor drags along the strip or uses the five buttons. The strip is one 48 px slider, not a target for each tick: a tick is 1.5 px wide and a tap target is 44.
 - A change of limit is a cut. Drawing the stream in again each time would make the fourth press slower than the first.
 - The proof stays at the default limit whatever the visitor chose, so its sentences stay true.
 
 - The scripted trouble sits clear of the burst, so each effect can be seen alone. A refused try and a failed one share a mark, and the ticket says which it was.
+- The code says a breaker is open when it lets nothing through. The page says the line is closed, which is what a reader who has never met a circuit breaker expects, and what a train graph calls it.
+- The breaker opens after 3 failures and waits 2 s, set once before the replay was run. The gateway's own default is 5 and 30 s, too long for a stream of 30 s.
 
 ## Owner decisions and exceptions
 

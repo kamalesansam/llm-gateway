@@ -131,7 +131,10 @@ figcaption {
   stroke-width: var(--hairline);
 }
 
-.track .chosen {
+/* A closed line: the rail itself, drawn heavy. */
+.track .chosen,
+.track .closed,
+.key .closed {
   stroke-width: var(--tick-strong);
 }
 
