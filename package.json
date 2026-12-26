@@ -24,8 +24,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fontsource/old-standard-tt": "^5.3.1",
-    "@fontsource/overpass": "^5.3.1",
+    "@fontsource/old-standard-tt": "^6.0.0",
+    "@fontsource/overpass": "^6.0.0",
     "@types/node": "^26.6.12",
     "fast-check": "^5.0.1",
     "oxfmt": "^0.84.0",
