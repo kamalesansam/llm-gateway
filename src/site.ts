@@ -1,4 +1,6 @@
+import { dollars, NANOS_PER_DOLLAR, PRICE_TABLE } from "./core/prices.ts";
 import {
+  budgetRows,
   callText,
   featured,
   graphRows,
@@ -8,9 +10,10 @@ import {
   strip,
   tallyRows,
   ticket,
+  usageRows,
 } from "./render.ts";
-import { replayDirect, replayThroughGateway } from "./sim/replay.ts";
-import { OUTAGE, outageCost, steadyApps } from "./sim/results.ts";
+import { replayDirect, replayThroughGateway, usageOf } from "./sim/replay.ts";
+import { OUTAGE, outageCost, replayWithBudget, spendOf, steadyApps } from "./sim/results.ts";
 import { generateStream, SCENARIO } from "./sim/scenario.ts";
 
 /**
@@ -22,8 +25,14 @@ export async function siteSlots(): Promise<Record<string, string>> {
   const stream = generateStream();
   const direct = await replayDirect(stream);
   const through = await replayThroughGateway(stream, SCENARIO.defaultRate);
-  const unbroken = await replayThroughGateway(stream, SCENARIO.defaultRate, null);
+  const unbroken = await replayThroughGateway(stream, SCENARIO.defaultRate, { breaker: null });
   const outage = { with: outageCost(through), without: outageCost(unbroken) };
+  const { caller, limitNanos } = SCENARIO.budget;
+  const budgeted = await replayWithBudget(stream);
+  const spend = { with: spendOf(caller, budgeted), without: spendOf(caller, through) };
+  const unspent = limitNanos - spend.with.usage.costNanos;
+  const beside = steadyApps(budgeted.calls);
+  const { abandoned } = usageOf(through.calls);
   const steady = { direct: steadyApps(direct.calls), through: steadyApps(through.calls) };
   const batch = {
     direct: direct.byCaller["nightly-batch"],
@@ -70,6 +79,14 @@ export async function siteSlots(): Promise<Record<string, string>> {
       "the slowest answer in the outage comes sooner with the breaker",
       outage.with.slowestMs < outage.without.slowestMs,
     ],
+    ["without a budget the batch job spends more", spend.without.usage.costNanos > limitNanos],
+    ["with one it has calls stopped", unspent >= 0 && spend.with.overBudget > 0],
+    [
+      "each call it had stopped could have cost more than was left at the end",
+      (spend.with.smallestStoppedNanos ?? 0) > unspent,
+    ],
+    ["the budget costs the two steady apps no answer", beside.answered === beside.sent],
+    ["some tries were abandoned at the timeout", abandoned > 0],
   ];
   const broken = claims.filter(([, holds]) => !holds).map(([claim]) => claim);
   if (broken.length > 0)
@@ -101,6 +118,22 @@ export async function siteSlots(): Promise<Record<string, string>> {
     "outage-slowest-with": secondsText(outage.with.slowestMs),
     "outage-slowest-without": secondsText(outage.without.slowestMs),
     outage: outageRows(OUTAGE.line.name, unbroken, through),
+    usage: usageRows(through),
+    "abandoned-tries": String(abandoned),
+    "price-large": SCENARIO.pricedAs["atlas-large"],
+    "price-small": SCENARIO.pricedAs["brook-small"],
+    "price-source": PRICE_TABLE.source,
+    "price-date": new Date(PRICE_TABLE.readOn).toLocaleDateString("en-GB", {
+      dateStyle: "long",
+      timeZone: "UTC",
+    }),
+    budget: `$${(limitNanos / NANOS_PER_DOLLAR).toFixed(2)}`,
+    "budget-stopped": String(spend.with.overBudget),
+    "budget-spent": dollars(spend.with.usage.costNanos),
+    "budget-unspent": dollars(unspent),
+    "budget-most": dollars(spend.with.smallestStoppedNanos!),
+    "no-budget-spent": dollars(spend.without.usage.costNanos),
+    "budget-rows": budgetRows(caller, through, budgeted),
     "batch-direct": String(batch.direct.answered),
     "batch-through": String(batch.through.answered),
     "batch-held": String(batch.through.held),

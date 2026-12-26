@@ -1,6 +1,6 @@
 import type { Clock } from "../core/clock.ts";
 import type { Provider, ProviderResult } from "../core/provider.ts";
-import type { ChatRequest } from "../core/schema.ts";
+import type { ChatCompletion, ChatRequest } from "../core/schema.ts";
 import { fullBucket, take, type BucketConfig, type BucketState } from "../core/token-bucket.ts";
 import { mulberry32 } from "../sim/random.ts";
 
@@ -34,14 +34,36 @@ export type Trouble = Window &
 /** How long the provider takes to say that it failed. */
 const FAILURE_MS = 50;
 
+/** The usual rule of thumb for English text. */
+const CHARS_PER_TOKEN = 4;
+
+/** The longest answer when the call sets no limit. */
+const MAX_TOKENS = 256;
+
+/** The share of its limit that the shortest answer uses. */
+const SHORTEST = 0.25;
+
+/** Counts the text of the messages, and draws the length of the answer between a quarter of its limit and all of it. */
+function count(request: ChatRequest, drawn: number): NonNullable<ChatCompletion["usage"]> {
+  const chars = request.messages.reduce(
+    (sum, { content }) => sum + (typeof content === "string" ? content.length : 0),
+    0,
+  );
+  const most = request.max_completion_tokens ?? request.max_tokens ?? MAX_TOKENS;
+  const prompt_tokens = Math.ceil(chars / CHARS_PER_TOKEN);
+  const completion_tokens = Math.ceil(most * (SHORTEST + (1 - SHORTEST) * drawn));
+  return { prompt_tokens, completion_tokens, total_tokens: prompt_tokens + completion_tokens };
+}
+
 /**
  * A stand-in for a model provider. It keeps one shared limit, as a real account does, refuses with
- * 429 when that limit is spent, and otherwise answers with a fixed sentence. Trouble can be
- * scripted. Used by the tests, the replay and the server when no upstream is configured.
+ * 429 when that limit is spent, and otherwise answers with a fixed sentence and a token count drawn
+ * from the seed. Trouble can be scripted. Used by the tests, the replay and the server when no upstream is configured.
  */
 export function simulated(config: SimulatedConfig): Provider {
   const random = mulberry32(config.seed);
   const luck = mulberry32(config.seed ^ 0x5bd1e995);
+  const length = mulberry32(config.seed ^ 0x2545f491);
   let bucket: BucketState | undefined;
   let answered = 0;
   return {
@@ -86,6 +108,7 @@ export function simulated(config: SimulatedConfig): Provider {
           created: Math.floor(now / 1000),
           model: request.model,
           choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+          usage: count(request, length()),
         },
       };
     },

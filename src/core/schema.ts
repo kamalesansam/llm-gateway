@@ -12,9 +12,19 @@ export const chatRequestSchema = z.looseObject({
     )
     .min(1),
   stream: z.boolean().optional(),
+  /** These three decide the most an answer can cost, so a budget reads them. */
+  max_completion_tokens: z.int().positive().nullish(),
+  max_tokens: z.int().positive().nullish(),
+  n: z.int().positive().nullish(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
+
+/** The provider's count for one answer. It comes from outside, so it is checked before it is money. */
+export const usageSchema = z.object({
+  prompt_tokens: z.int().nonnegative(),
+  completion_tokens: z.int().nonnegative(),
+});
 
 export interface ChatCompletion {
   id: string;

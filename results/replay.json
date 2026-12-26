@@ -23,6 +23,29 @@
       "toMs": 16000,
       "calls": 96
     },
+    "sizes": {
+      "helpdesk": {
+        "promptTokens": 600,
+        "maxTokens": 300
+      },
+      "search": {
+        "promptTokens": 250,
+        "maxTokens": 80
+      },
+      "nightly-batch": {
+        "promptTokens": 3000,
+        "maxTokens": 500
+      }
+    },
+    "pricedAs": {
+      "atlas-large": "gpt-6.2-sol",
+      "brook-small": "gpt-6-luna"
+    },
+    "budget": {
+      "caller": "nightly-batch",
+      "limitNanos": 100000000,
+      "periodMs": 60000
+    },
     "providerLimit": {
       "capacity": 5,
       "refillPerSecond": 2.5
@@ -81,6 +104,7 @@
         "answered": 20,
         "rescued": 0,
         "held": 0,
+        "overBudget": 0,
         "refused": 5,
         "failed": 5
       },
@@ -89,6 +113,7 @@
         "answered": 29,
         "rescued": 0,
         "held": 0,
+        "overBudget": 0,
         "refused": 9,
         "failed": 2
       },
@@ -97,8 +122,35 @@
         "answered": 43,
         "rescued": 0,
         "held": 0,
+        "overBudget": 0,
         "refused": 53,
         "failed": 0
+      }
+    },
+    "usage": {
+      "helpdesk": {
+        "answered": 20,
+        "promptTokens": 12000,
+        "completionTokens": 3661,
+        "costNanos": 60610000,
+        "uncosted": 0,
+        "abandoned": 0
+      },
+      "search": {
+        "answered": 29,
+        "promptTokens": 7250,
+        "completionTokens": 1569,
+        "costNanos": 1509500,
+        "uncosted": 0,
+        "abandoned": 0
+      },
+      "nightly-batch": {
+        "answered": 43,
+        "promptTokens": 129000,
+        "completionTokens": 14228,
+        "costNanos": 209615000,
+        "uncosted": 0,
+        "abandoned": 0
       }
     },
     "total": {
@@ -106,6 +158,7 @@
       "answered": 92,
       "rescued": 0,
       "held": 0,
+      "overBudget": 0,
       "refused": 67,
       "failed": 7
     },
@@ -114,6 +167,7 @@
       "answered": 49,
       "rescued": 0,
       "held": 0,
+      "overBudget": 0,
       "refused": 14,
       "failed": 7,
       "successRate": 0.7,
@@ -131,6 +185,7 @@
           "answered": 30,
           "rescued": 3,
           "held": 0,
+          "overBudget": 0,
           "refused": 0,
           "failed": 0
         },
@@ -139,6 +194,7 @@
           "answered": 33,
           "rescued": 6,
           "held": 7,
+          "overBudget": 0,
           "refused": 0,
           "failed": 0
         },
@@ -147,8 +203,35 @@
           "answered": 11,
           "rescued": 0,
           "held": 85,
+          "overBudget": 0,
           "refused": 0,
           "failed": 0
+        }
+      },
+      "usage": {
+        "helpdesk": {
+          "answered": 30,
+          "promptTokens": 18000,
+          "completionTokens": 6006,
+          "costNanos": 96060000,
+          "uncosted": 0,
+          "abandoned": 0
+        },
+        "search": {
+          "answered": 33,
+          "promptTokens": 8250,
+          "completionTokens": 1728,
+          "costNanos": 1689000,
+          "uncosted": 0,
+          "abandoned": 4
+        },
+        "nightly-batch": {
+          "answered": 11,
+          "promptTokens": 33000,
+          "completionTokens": 3872,
+          "costNanos": 57970500,
+          "uncosted": 0,
+          "abandoned": 0
         }
       },
       "total": {
@@ -156,6 +239,7 @@
         "answered": 74,
         "rescued": 9,
         "held": 92,
+        "overBudget": 0,
         "refused": 0,
         "failed": 0
       },
@@ -164,6 +248,7 @@
         "answered": 63,
         "rescued": 9,
         "held": 7,
+        "overBudget": 0,
         "refused": 0,
         "failed": 0,
         "successRate": 0.9,
@@ -180,6 +265,7 @@
           "answered": 30,
           "rescued": 3,
           "held": 0,
+          "overBudget": 0,
           "refused": 0,
           "failed": 0
         },
@@ -188,6 +274,7 @@
           "answered": 40,
           "rescued": 8,
           "held": 0,
+          "overBudget": 0,
           "refused": 0,
           "failed": 0
         },
@@ -196,8 +283,35 @@
           "answered": 23,
           "rescued": 0,
           "held": 73,
+          "overBudget": 0,
           "refused": 0,
           "failed": 0
+        }
+      },
+      "usage": {
+        "helpdesk": {
+          "answered": 30,
+          "promptTokens": 18000,
+          "completionTokens": 5940,
+          "costNanos": 95400000,
+          "uncosted": 0,
+          "abandoned": 0
+        },
+        "search": {
+          "answered": 40,
+          "promptTokens": 10000,
+          "completionTokens": 2053,
+          "costNanos": 2026500,
+          "uncosted": 0,
+          "abandoned": 4
+        },
+        "nightly-batch": {
+          "answered": 23,
+          "promptTokens": 69000,
+          "completionTokens": 7536,
+          "costNanos": 110057000,
+          "uncosted": 0,
+          "abandoned": 0
         }
       },
       "total": {
@@ -205,6 +319,7 @@
         "answered": 93,
         "rescued": 11,
         "held": 73,
+        "overBudget": 0,
         "refused": 0,
         "failed": 0
       },
@@ -213,6 +328,7 @@
         "answered": 70,
         "rescued": 11,
         "held": 0,
+        "overBudget": 0,
         "refused": 0,
         "failed": 0,
         "successRate": 1,
@@ -229,6 +345,7 @@
           "answered": 28,
           "rescued": 8,
           "held": 0,
+          "overBudget": 0,
           "refused": 2,
           "failed": 0
         },
@@ -237,6 +354,7 @@
           "answered": 36,
           "rescued": 14,
           "held": 0,
+          "overBudget": 0,
           "refused": 4,
           "failed": 0
         },
@@ -245,8 +363,35 @@
           "answered": 37,
           "rescued": 22,
           "held": 37,
+          "overBudget": 0,
           "refused": 22,
           "failed": 0
+        }
+      },
+      "usage": {
+        "helpdesk": {
+          "answered": 28,
+          "promptTokens": 16800,
+          "completionTokens": 5583,
+          "costNanos": 89430000,
+          "uncosted": 0,
+          "abandoned": 0
+        },
+        "search": {
+          "answered": 36,
+          "promptTokens": 9000,
+          "completionTokens": 1869,
+          "costNanos": 1834500,
+          "uncosted": 0,
+          "abandoned": 4
+        },
+        "nightly-batch": {
+          "answered": 37,
+          "promptTokens": 111000,
+          "completionTokens": 12240,
+          "costNanos": 198147500,
+          "uncosted": 0,
+          "abandoned": 0
         }
       },
       "total": {
@@ -254,6 +399,7 @@
         "answered": 101,
         "rescued": 44,
         "held": 37,
+        "overBudget": 0,
         "refused": 28,
         "failed": 0
       },
@@ -262,6 +408,7 @@
         "answered": 64,
         "rescued": 22,
         "held": 0,
+        "overBudget": 0,
         "refused": 6,
         "failed": 0,
         "successRate": 0.914,
@@ -292,6 +439,63 @@
       "slowestMs": 1027,
       "closedFromMs": null,
       "closedToMs": null
+    }
+  },
+  "prices": {
+    "source": "https://developers.openai.com/api/docs/pricing",
+    "readOn": "2026-12-26"
+  },
+  "budget": {
+    "caller": "nightly-batch",
+    "limitNanos": 100000000,
+    "withBudget": {
+      "sent": 96,
+      "answered": 19,
+      "rescued": 0,
+      "held": 73,
+      "overBudget": 4,
+      "refused": 0,
+      "failed": 0,
+      "usage": {
+        "answered": 19,
+        "promptTokens": 57000,
+        "completionTokens": 6241,
+        "costNanos": 73107000,
+        "uncosted": 0,
+        "abandoned": 0
+      },
+      "smallestStoppedNanos": 29186000
+    },
+    "withoutBudget": {
+      "sent": 96,
+      "answered": 23,
+      "rescued": 0,
+      "held": 73,
+      "overBudget": 0,
+      "refused": 0,
+      "failed": 0,
+      "usage": {
+        "answered": 23,
+        "promptTokens": 69000,
+        "completionTokens": 7536,
+        "costNanos": 110057000,
+        "uncosted": 0,
+        "abandoned": 0
+      },
+      "smallestStoppedNanos": null
+    },
+    "steady": {
+      "sent": 70,
+      "answered": 70,
+      "rescued": 11,
+      "held": 0,
+      "overBudget": 0,
+      "refused": 0,
+      "failed": 0,
+      "successRate": 1,
+      "medianMs": 609,
+      "p95Ms": 2309,
+      "slowestMs": 2900
     }
   }
 }

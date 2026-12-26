@@ -1,4 +1,6 @@
 import type { BreakerConfig } from "../core/breaker.ts";
+import type { BudgetConfig } from "../core/budget.ts";
+import { NANOS_PER_DOLLAR, PRICE_TABLE } from "../core/prices.ts";
 import type { RetryPolicy } from "../core/route.ts";
 import type { Trouble } from "../providers/simulated.ts";
 import { mulberry32 } from "./random.ts";
@@ -41,6 +43,22 @@ const POLICY: RetryPolicy = {
 /** Short, to fit a stream of 30 seconds. The gateway's own default waits 30 seconds. */
 const BREAKER: BreakerConfig = { failures: 3, openMs: 2000 };
 
+/** How long each app's calls are: the tokens it sends, and the most it lets an answer run to. */
+const SIZES: Record<CallerName, { promptTokens: number; maxTokens: number }> = {
+  helpdesk: { promptTokens: 600, maxTokens: 300 },
+  search: { promptTokens: 250, maxTokens: 80 },
+  "nightly-batch": { promptTokens: 3000, maxTokens: 500 },
+};
+
+/** The invented models cost what two real ones do, so the sums are of a real size. */
+const PRICED_AS = {
+  "atlas-large": "gpt-6.2-sol",
+  "brook-small": "gpt-6-luna",
+} as const satisfies Record<(typeof LINES)[number]["model"], keyof typeof PRICE_TABLE.models>;
+
+/** Ten cents, for a period longer than the stream. Set before the replay was run with it. */
+const BUDGET: BudgetConfig = { limitNanos: NANOS_PER_DOLLAR / 10, periodMs: 60_000 };
+
 /** Every figure of the generated stream in one place. The page and the README quote these. */
 export const SCENARIO = {
   seed: 20261223,
@@ -52,6 +70,10 @@ export const SCENARIO = {
   ],
   /** One job that sends a burst, alternating between the two models. */
   burst: { caller: "nightly-batch", fromMs: 8000, toMs: 16_000, calls: 96 },
+  sizes: SIZES,
+  pricedAs: PRICED_AS,
+  /** Used only in the comparison that is about budgets. Everywhere else no key has one. */
+  budget: { caller: "nightly-batch", ...BUDGET },
   /** Each simulated provider's own limit, shared by every caller. */
   providerLimit: { capacity: 5, refillPerSecond: 2.5 },
   providerLatency: { minMs: 300, maxMs: 900 },

@@ -269,6 +269,15 @@ figcaption {
   text-align: left;
 }
 
+/* Four columns, the last three as wide as their headers and the longest count need at 360 px. */
+.spend-table th:nth-child(1) {
+  width: 31%;
+}
+
+.spend-table th:nth-child(n + 2) {
+  width: 23%;
+}
+
 .tally tbody th {
   font-weight: 400;
 }
@@ -451,7 +460,8 @@ footer {
     padding: 0 calc(var(--count-w) + var(--s3)) 0 calc(var(--name-w) + var(--s3));
   }
 
-  .legend {
+  .graph .legend,
+  .pairs .legend {
     padding-left: calc(var(--name-w) + var(--s3));
   }
 }

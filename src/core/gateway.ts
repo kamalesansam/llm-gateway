@@ -1,6 +1,9 @@
 import { Breakers, DEFAULT_BREAKER, type BreakerConfig, type BreakerEvent } from "./breaker.ts";
+import { checkBudget, type BudgetConfig } from "./budget.ts";
 import type { Clock } from "./clock.ts";
+import { Ledger } from "./ledger.ts";
 import { RateLimiter } from "./limiter.ts";
+import { costNanos, dollars, NANOS_PER_DOLLAR, type Prices, type TokenCount } from "./prices.ts";
 import type { Provider } from "./provider.ts";
 import {
   checkPolicy,
@@ -10,13 +13,15 @@ import {
   type Skip,
   type Try,
 } from "./route.ts";
-import { chatRequestSchema, errorBody } from "./schema.ts";
+import { chatRequestSchema, errorBody, usageSchema, type ChatRequest } from "./schema.ts";
 import type { BucketConfig } from "./token-bucket.ts";
 
 export interface KeyConfig {
   /** A label for logs and events. The key itself is never logged. */
   readonly name: string;
   readonly limit: BucketConfig;
+  /** Without one, the key's use is counted and never stopped. */
+  readonly budget?: BudgetConfig;
 }
 
 export interface GatewayConfig {
@@ -26,6 +31,8 @@ export interface GatewayConfig {
   readonly providers: readonly Provider[];
   /** For a model that needs another order: its provider names, first choice first. */
   readonly routes?: ReadonlyMap<string, readonly string[]>;
+  /** Every model a key with a budget can reach needs one. Other models may go without. */
+  readonly prices?: Prices;
   readonly policy?: RetryPolicy;
   /** When a provider that keeps failing is left alone, and for how long. Null turns breakers off. */
   readonly breaker?: BreakerConfig | null;
@@ -38,11 +45,12 @@ export interface GatewayConfig {
   readonly onBreaker?: (event: BreakerEvent) => void;
 }
 
-export type Outcome = "answered" | "held" | "refused" | "failed" | "rejected";
+export type Outcome = "answered" | "held" | "over-budget" | "refused" | "failed" | "rejected";
 
 /**
- * What happened to one call: answered by a provider, held at the gate by its key's limit, refused
- * by the provider's own limit, failed upstream, or rejected as a bad request.
+ * What happened to one call: answered by a provider, held at the gate by its key's limit, stopped
+ * by its key's budget, refused by the provider's own limit, failed upstream, or rejected as a bad
+ * request.
  */
 export interface GatewayEvent {
   readonly at: number;
@@ -56,6 +64,12 @@ export interface GatewayEvent {
   readonly tries: readonly Try[];
   /** Every provider the call passed over because its breaker was open. */
   readonly skips: readonly Skip[];
+  /** What the answer used, as the provider counted it. Null when there is no answer or no count. */
+  readonly tokens: TokenCount | null;
+  /** What was charged to the key. Null when it is not known. */
+  readonly costNanos: number | null;
+  /** The most the call could cost, set aside before it is sent. Null when its key has no budget. */
+  readonly mostNanos: number | null;
   /** Tokens left in the key's bucket after this call. */
   readonly remaining: number;
   readonly retryAfterMs: number;
@@ -77,6 +91,19 @@ function seconds(ms: number): string {
   return String(Math.ceil(ms / 1000));
 }
 
+/** The longest answer a call may get when its key has a budget and the call sets no limit itself. */
+const DEFAULT_MAX_TOKENS = 4096;
+
+/** The request with a limit on its answer, so that the most it can cost is known before it is sent. */
+function limited(body: ChatRequest): { asked: ChatRequest; maxTokens: number } {
+  const own = Math.max(body.max_completion_tokens ?? 0, body.max_tokens ?? 0);
+  const each = own || DEFAULT_MAX_TOKENS;
+  return {
+    asked: own ? body : { ...body, max_completion_tokens: each },
+    maxTokens: each * (body.n ?? 1),
+  };
+}
+
 function bearer(request: Request): string | null {
   const header = request.headers.get("authorization");
   const match = header === null ? null : /^Bearer\s+(\S+)$/i.exec(header);
@@ -85,6 +112,8 @@ function bearer(request: Request): string | null {
 
 export function createGateway(config: GatewayConfig): Gateway {
   const limiter = new RateLimiter(config.clock);
+  const ledger = new Ledger(config.clock);
+  checkBudgets(config);
   const policy = config.policy ?? DEFAULT_POLICY;
   checkPolicy(policy);
   const breakers =
@@ -108,19 +137,30 @@ export function createGateway(config: GatewayConfig): Gateway {
       "x-ratelimit-remaining-requests": String(taken.remaining),
       "x-ratelimit-reset-requests": `${seconds(taken.resetMs)}s`,
     };
-    const emit = (event: Omit<GatewayEvent, "at" | "key" | "remaining">) =>
-      config.onEvent?.({ at, key: key.name, remaining: taken.remaining, ...event });
+    const emit = (
+      event: Pick<GatewayEvent, "model" | "outcome" | "status"> & Partial<GatewayEvent>,
+    ) =>
+      config.onEvent?.({
+        at,
+        key: key.name,
+        provider: null,
+        tries: [],
+        skips: [],
+        tokens: null,
+        costNanos: null,
+        mostNanos: null,
+        remaining: taken.remaining,
+        retryAfterMs: 0,
+        latencyMs: 0,
+        ...event,
+      });
 
     if (!taken.allowed) {
       emit({
         model: null,
         outcome: "held",
         status: 429,
-        provider: null,
-        tries: [],
-        skips: [],
         retryAfterMs: taken.retryAfterMs,
-        latencyMs: 0,
       });
       return json(
         429,
@@ -140,22 +180,14 @@ export function createGateway(config: GatewayConfig): Gateway {
       param: string | null,
       model: string | null,
     ) => {
-      emit({
-        model,
-        outcome: "rejected",
-        status,
-        provider: null,
-        tries: [],
-        skips: [],
-        retryAfterMs: 0,
-        latencyMs: 0,
-      });
+      emit({ model, outcome: "rejected", status });
       return json(status, errorBody(message, "invalid_request_error", code, param), limitHeaders);
     };
 
+    const text = await request.text();
     let raw: unknown;
     try {
-      raw = await request.json();
+      raw = JSON.parse(text);
     } catch {
       return rejected(400, "The request body is not valid JSON.", "invalid_json", null, null);
     }
@@ -192,12 +224,65 @@ export function createGateway(config: GatewayConfig): Gateway {
       );
     }
 
-    const { result, tries, skips } = await route(providers, body, {
+    const price = config.prices?.get(body.model);
+    let asked = body;
+    let setAside = 0;
+    if (key.budget && price) {
+      const { asked: withLimit, maxTokens } = limited(body);
+      asked = withLimit;
+      // A token of text is at least one byte, so the body's length is the most its text can count as.
+      const promptTokens = new TextEncoder().encode(text).length;
+      setAside = costNanos(price, { promptTokens, completionTokens: maxTokens });
+      const reserved = ledger.reserve(secret, key.budget, setAside);
+      if (!reserved.allowed) {
+        const wait = reserved.retryAfterMs;
+        emit({
+          model: body.model,
+          outcome: "over-budget",
+          status: 429,
+          mostNanos: setAside,
+          retryAfterMs: wait ?? 0,
+        });
+        return json(
+          429,
+          errorBody(
+            `This call could cost ${dollars(setAside)}, and this key has ${dollars(reserved.leftNanos)} left of its ${dollars(key.budget.limitNanos)} budget.`,
+            "insufficient_quota",
+            "insufficient_quota",
+          ),
+          {
+            ...limitHeaders,
+            // The OpenAI clients read this. Without it they send a call with a 429 again.
+            ...(reserved.soon ? {} : { "x-should-retry": "false" }),
+            ...(wait === null ? {} : { "retry-after": seconds(wait) }),
+          },
+        );
+      }
+    }
+
+    const { result, tries, skips } = await route(providers, asked, {
       clock: config.clock,
       policy,
       breakers,
       random: config.random ?? Math.random,
       signal: request.signal,
+    });
+    const counted = result.ok ? usageSchema.safeParse(result.body.usage) : null;
+    const tokens = counted?.success
+      ? {
+          promptTokens: counted.data.prompt_tokens,
+          completionTokens: counted.data.completion_tokens,
+        }
+      : null;
+    // An answer without a count is charged at the most it could have cost, so a budget still holds.
+    const unknownCost = key.budget ? setAside : null;
+    const cost = !result.ok ? 0 : tokens && price ? costNanos(price, tokens) : unknownCost;
+    if (key.budget) ledger.charge(secret, key.budget, setAside, cost ?? 0);
+    ledger.record(secret, {
+      answered: result.ok,
+      tokens,
+      costNanos: cost,
+      abandoned: tries.filter((each) => each.outcome === "timed-out").length,
     });
     const provider = tries.at(-1)?.provider ?? null;
     const wait = result.ok ? 0 : (result.retryAfterMs ?? 0);
@@ -209,6 +294,9 @@ export function createGateway(config: GatewayConfig): Gateway {
         provider,
         tries,
         skips,
+        tokens,
+        costNanos: cost,
+        mostNanos: key.budget ? setAside : null,
         retryAfterMs: wait,
         latencyMs: config.clock.now() - at,
       });
@@ -219,7 +307,10 @@ export function createGateway(config: GatewayConfig): Gateway {
         ...extra,
       });
     };
-    if (result.ok) return finish("answered", 200, result.body);
+    if (result.ok) {
+      const paid = cost === null ? {} : { "x-gateway-cost-usd": usd(cost) };
+      return finish("answered", 200, result.body, paid);
+    }
     const retryAfter = wait > 0 ? { "retry-after": seconds(wait) } : {};
     if (result.status === 429) {
       return finish(
@@ -250,11 +341,37 @@ export function createGateway(config: GatewayConfig): Gateway {
     );
   }
 
+  /** What a key has used since the gateway started, and where its budget stands. */
+  function usage(secret: string, key: KeyConfig): Response {
+    const used = ledger.usage(secret);
+    const budget = key.budget && ledger.budget(secret, key.budget);
+    return json(200, {
+      object: "gateway.usage",
+      key: key.name,
+      answered: used.answered,
+      prompt_tokens: used.promptTokens,
+      completion_tokens: used.completionTokens,
+      cost_usd: usd(used.costNanos),
+      answers_without_cost: used.uncosted,
+      abandoned_tries: used.abandoned,
+      budget:
+        key.budget && budget
+          ? {
+              limit_usd: usd(key.budget.limitNanos),
+              spent_usd: usd(budget.spent),
+              set_aside_usd: usd(budget.held),
+              left_usd: usd(budget.left),
+              resets_at: new Date(budget.resetsAt).toISOString(),
+            }
+          : null,
+    });
+  }
+
   return {
     async handle(request: Request): Promise<Response> {
       const { pathname } = new URL(request.url);
       if (pathname === "/healthz") return json(200, { status: "ok" });
-      if (pathname !== "/v1/chat/completions" && pathname !== "/v1/models") {
+      if (!["/v1/chat/completions", "/v1/models", "/v1/usage"].includes(pathname)) {
         return json(
           404,
           errorBody(`No route for ${pathname}.`, "invalid_request_error", "not_found"),
@@ -275,8 +392,10 @@ export function createGateway(config: GatewayConfig): Gateway {
           },
         );
       }
+      if (pathname !== "/v1/chat/completions" && request.method !== "GET")
+        return methodNotAllowed("GET");
+      if (pathname === "/v1/usage") return usage(secret, key);
       if (pathname === "/v1/models") {
-        if (request.method !== "GET") return methodNotAllowed("GET");
         const data = config.providers.flatMap((provider) =>
           provider.models.map((id) => ({ id, object: "model", owned_by: provider.name })),
         );
@@ -290,6 +409,25 @@ export function createGateway(config: GatewayConfig): Gateway {
       return chat(request, secret, key);
     },
   };
+}
+
+/** Whole dollars and all nine decimals, as text, since a float would round them. */
+function usd(nanos: number): string {
+  const whole = Math.floor(nanos / NANOS_PER_DOLLAR);
+  return `${whole}.${String(nanos % NANOS_PER_DOLLAR).padStart(9, "0")}`;
+}
+
+/** A budget cannot hold for a model whose price is not known, so that is an error at the start. */
+function checkBudgets({ keys, providers, prices }: GatewayConfig): void {
+  const unpriced = providers
+    .flatMap((provider) => provider.models)
+    .find((model) => !prices?.has(model));
+  for (const { name, budget } of keys.values()) {
+    if (!budget) continue;
+    checkBudget(budget);
+    if (unpriced !== undefined)
+      throw new RangeError(`${name} has a budget, and the model ${unpriced} has no price`);
+  }
 }
 
 function namedProvider(providers: readonly Provider[], name: string, model: string): Provider {
