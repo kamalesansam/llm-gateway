@@ -44,10 +44,10 @@ States are never told apart by colour. A call that was answered is a tick above 
 
 | Job | Family | Weight | File | Bytes |
 | --- | --- | --- | --- | --- |
-| The voice: h1, h2 | Old Standard TT | 400 | `old-standard-tt-latin-400-normal.woff2` | 23,676 |
-| The fittings: everything else | Overpass | 400 | `overpass-latin-400-normal.woff2` | 16,976 |
-| | Overpass | 600 | `overpass-latin-600-normal.woff2` | 17,536 |
-| | | | Total | 58,188 |
+| The voice: h1, h2 | Old Standard TT | 400 | `old-standard-tt-latin-400-normal.woff2` | 22,872 |
+| The fittings: everything else | Overpass | 400 | `overpass-latin-400-normal.woff2` | 16,108 |
+| | Overpass | 600 | `overpass-latin-600-normal.woff2` | 16,692 |
+| | | | Total | 55,672 |
 
 Old Standard TT is a modern face in the Scotch manner, the class of type that nineteenth-century timetables and scientific tables were set in, which is where a train graph comes from. Overpass descends from road-sign lettering, which suits a page about routing.
 

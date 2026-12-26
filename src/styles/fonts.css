@@ -1,5 +1,5 @@
 /*
-  Two families, self-hosted from Fontsource 5.3.1, latin subsets: 58,188 bytes in all.
+  Two families, self-hosted from Fontsource 6.0.0, latin subsets: 55,672 bytes in all.
   The fallback rules are from the control repo's font_metrics.py, measured on these files, so the
   swap keeps line lengths. Only the voice is preloaded (vite.config.ts), for the first headline.
 */
