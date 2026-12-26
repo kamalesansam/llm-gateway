@@ -95,8 +95,14 @@ function seconds(ms: number): string {
 /** The longest answer a call may get when its key has a budget and the call sets no limit itself. */
 const DEFAULT_MAX_TOKENS = 4096;
 
-/** The service tiers that cost what the price table says, or less. */
+/**
+ * The service tiers the price table covers. "auto" leaves the choice to the upstream project's own
+ * setting, as naming none does, so the tier that the answer reports is checked as well.
+ */
 const LISTED_TIERS: ReadonlySet<string> = new Set(["default", "auto", "flex"]);
+
+const isListed = (tier: unknown): boolean =>
+  tier === undefined || tier === null || (typeof tier === "string" && LISTED_TIERS.has(tier));
 
 /** The provider's own count, or null when it sent none that can be used. */
 function tokensOf(usage: unknown): TokenCount | null {
@@ -107,16 +113,6 @@ function tokensOf(usage: unknown): TokenCount | null {
         completionTokens: counted.data.completion_tokens,
       }
     : null;
-}
-
-/**
- * Tries the gateway walked away from: those past the timeout, and the last one when the caller hung
- * up on it. The provider may have done the work, and bill it.
- */
-function abandonedTries(tries: readonly Try[], hungUp: boolean): number {
-  const last = tries.at(-1);
-  const dropped = hungUp && last?.outcome === "failed" && last.status === 0 ? 1 : 0;
-  return tries.filter((each) => each.outcome === "timed-out").length + dropped;
 }
 
 /** The request with a limit on its answer, so that the most it can cost is known before it is sent. */
@@ -249,7 +245,7 @@ export function createGateway(config: GatewayConfig): Gateway {
       );
     }
 
-    const listed = LISTED_TIERS.has(body.service_tier ?? "default");
+    const listed = isListed(body.service_tier);
     if (key.budget && !listed) {
       return rejected(
         400,
@@ -311,8 +307,9 @@ export function createGateway(config: GatewayConfig): Gateway {
       const { result, tries } = routed;
       tokens = result.ok ? tokensOf(result.body.usage) : null;
       const unknownCost = key.budget ? setAside : null;
-      cost = !result.ok ? 0 : tokens && price ? costNanos(price, tokens) : unknownCost;
-      const abandoned = abandonedTries(tries, request.signal.aborted);
+      const known = result.ok && isListed(result.body["service_tier"]);
+      cost = !result.ok ? 0 : known && tokens && price ? costNanos(price, tokens) : unknownCost;
+      const abandoned = tries.filter((each) => each.mayBeBilled).length;
       charged = (cost ?? 0) + abandoned * setAside;
       ledger.record(secret, { answered: result.ok, tokens, costNanos: cost, abandoned });
     } finally {

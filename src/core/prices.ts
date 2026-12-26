@@ -20,7 +20,7 @@ export interface TokenCount {
 
 const LONG_PROMPT = 272_000;
 
-/** Standard rates for four current models, copied by hand. Cheaper cached input is left out. */
+/** Standard rates for four current models, copied by hand. Cache rates and faster tiers are left out. */
 export const PRICE_TABLE = {
   source: "https://developers.openai.com/api/docs/pricing",
   readOn: "2026-12-26",

@@ -9,6 +9,8 @@ export type ProviderResult =
       readonly message: string;
       readonly latencyMs: number;
       readonly retryAfterMs?: number;
+      /** The upstream said yes and its answer could not be read, so the work may still be billed. */
+      readonly mayBeBilled?: boolean;
     };
 
 /** Everything the gateway needs from an upstream. Adapters turn one upstream's API into this. */

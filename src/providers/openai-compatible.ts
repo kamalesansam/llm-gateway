@@ -81,6 +81,7 @@ export function openAiCompatible(config: OpenAiCompatibleConfig): Provider {
         status: signal?.aborted ? 0 : 502,
         message: `${config.name} sent an answer that is not a JSON object`,
         latencyMs: elapsed(),
+        mayBeBilled: true,
       };
     },
   };

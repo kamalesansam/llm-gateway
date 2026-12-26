@@ -19,8 +19,8 @@ export interface Usage extends TokenCount {
   /** Answers with no cost in `costNanos`: the model has no price, or the answer had no token count. */
   readonly uncosted: number;
   /**
-   * Tries given up at the timeout, or when the caller hung up. The provider may bill them, and no
-   * answer says how much. They are not in `costNanos`, and a budget pays the most each could cost.
+   * Tries with no usable answer that the provider may still bill: given up at the timeout, cut off
+   * when the caller hung up, or answered with something that could not be read. They are not in `costNanos`, and a budget pays the most each could cost.
    */
   readonly abandoned: number;
 }

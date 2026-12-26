@@ -30,6 +30,8 @@ export interface Try {
   readonly outcome: TryOutcome;
   readonly status: number;
   readonly latencyMs: number;
+  /** True for a try with no usable answer that the provider may have done the work for. */
+  readonly mayBeBilled?: boolean;
 }
 
 /** One time a call passed over a provider, because its breaker was open. */
@@ -123,14 +125,17 @@ async function sendOnce(
         message: `${provider.name} did not answer in ${policy.timeoutMs} ms`,
         latencyMs,
       },
-      tried: { ...base, outcome: "timed-out", status: TIMED_OUT, latencyMs },
+      tried: { ...base, outcome: "timed-out", status: TIMED_OUT, latencyMs, mayBeBilled: true },
     };
   }
   const { latencyMs } = first;
   if (first.ok)
     return { result: first, tried: { ...base, outcome: "answered", status: 200, latencyMs } };
   const outcome = first.status === 429 ? "refused" : "failed";
-  return { result: first, tried: { ...base, outcome, status: first.status, latencyMs } };
+  // No status after the caller hung up means the try was cut off, and the provider may finish it.
+  const mayBeBilled = first.mayBeBilled || (signal?.aborted === true && first.status === 0);
+  const tried = { ...base, outcome, status: first.status, latencyMs } as const;
+  return { result: first, tried: mayBeBilled ? { ...tried, mayBeBilled } : tried };
 }
 
 /**

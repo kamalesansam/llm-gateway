@@ -98,7 +98,7 @@ export function usageOf(calls: readonly Traced[]): Usage {
         answered: outcome === "answered",
         tokens,
         costNanos: cost,
-        abandoned: tries.filter((each) => each.outcome === "timed-out").length,
+        abandoned: tries.filter((each) => each.mayBeBilled).length,
       }),
     NO_USAGE,
   );

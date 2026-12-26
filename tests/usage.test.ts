@@ -171,6 +171,31 @@ describe("usage", () => {
     expect((await chat({ service_tier: "default", max_tokens: 50 })).status).toBe(200);
   });
 
+  it("does not trust the standard price when the answer reports a faster tier", async () => {
+    const { chat, events } = setup(() => {
+      const fast = counted(100, 20);
+      return fast.ok ? { ...fast, body: { ...fast.body, service_tier: "fast" } } : fast;
+    });
+    await chat({ max_tokens: 50 });
+    await chat({}, OTHER);
+    expect(events[0]!.costNanos).toBe(events[0]!.mostNanos);
+    expect(events[1]!.costNanos).toBeNull();
+  });
+
+  it("has the budget pay for an answer that could not be read", async () => {
+    const { chat, usage } = setup(() => ({
+      ok: false,
+      status: 502,
+      message: "cut off",
+      latencyMs: 0,
+      mayBeBilled: true,
+    }));
+    await chat({ max_tokens: 50 });
+    const used = (await usage()) as { abandoned_tries: number; budget: { spent_usd: string } };
+    expect(used.abandoned_tries).toBe(1);
+    expect(Number(used.budget.spent_usd)).toBeGreaterThan(0);
+  });
+
   it("needs a known key, and answers only GET", async () => {
     const { gateway } = setup(() => counted(1, 1));
     const ask = (method: string, secret: string) =>

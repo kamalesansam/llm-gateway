@@ -55,7 +55,7 @@ const keysSchema = z.record(
     name: z.string().min(1),
     perSecond: z.number().positive(),
     burst: z.number().min(1),
-    budgetUsd: z.number().positive().optional(),
+    budgetUsd: z.number().min(0.000001).max(1_000_000).optional(),
   }),
 );
 

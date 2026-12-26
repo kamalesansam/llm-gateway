@@ -486,3 +486,47 @@ Verdict: FAIL
 - On a phone "4" can end a line with "tries that were abandoned" on the next. Starting the sentence with a word would read better.
 - The control repo's entry for this look does not yet name the sixth mark, the full-height tick.
 - The roadmap's link to pull request 17 has to be checked once that pull request is open.
+
+## Round 11, 2026-12-26
+
+A short round on the fixes of round 10: the same reproductions against the new code, over real HTTP and on the manual clock, the reworded README, and the page at 360, 390 and 1280 px. Lines not named here stand as graded in round 10.
+
+### Round 10 failures
+
+- 1 CLOSED: a `null` body now gives a 502 with nothing left set aside. An error thrown while an answer is handled charges the most the call could cost and frees the rest, and 28 days on the key is answered again.
+- 2 CLOSED: of 20 calls dropped after 0.15 s, 4 reached the upstream, each was charged at its most and counted in `abandoned_tries`, and the other 16 got a 429. Hanging up while the answer is being read is caught too.
+- 3 CLOSED as worded, with a gap: a key with a budget gets a 400 for `priority`, `fast` or any unknown tier, for another key the cost counts as not known, and the README gives the cache rates correctly (1.25 and 2.5 times). The gap is failure 1 below.
+- 4 CLOSED: the README's server command and `curl` give a 200 at $0.0103, and the usage command shows it.
+- 5 CLOSED: null rates, a fourth decimal, a `long` with no rates, an extra field, a misspelt `budgetUSD` and a budget given as text all stop the server. No message held the key.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A4 FAIL: failures 1 and 2 below. The changed sentence on the page is true and reads better.
+- B1 PASS: both screenshots were retaken and match the page's height.
+- B2 PASS: no sideways scroll at the three widths.
+- C1 PASS: the script is 34.5 KB gzipped against 40 KB.
+- D3 PASS: page height stays 7586, 7369 and 6324 px at 360, 390 and 1280 px through every limit.
+- E4 FAIL: failures 1 and 2 below. 50 calls at once and calls across midnight still hold.
+- F1 PASS: criteria 2, 3 and 10 hold.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: FAIL
+
+Both are small, and a sentence in the README would close either.
+
+1. `src/core/gateway.ts`: `auto` and no tier at all are taken to cost what the table says, or less. OpenAI's Fast mode guide says a project can be set to Fast, and then requests that name no tier use it, at double the price. The answer reports the tier it ran on in `service_tier`, and the gateway does not read it: an answer marked `fast` with 1,000 tokens each way was charged $0.012 where the list says $0.024. Read the answer's `service_tier` and treat a tier with no price as an unknown cost, or say in the README that the upstream project must be on the standard tier, and correct the comment on `LISTED_TIERS`. Unblocks A4 and E4.
+2. README: "When the cost is not known, a budget pays the most it could be" is not true of a 200 that breaks off or cannot be read. The upstream answered, and may bill, but the gateway calls it a failure, sends it once more and charges nothing: two tries reached the upstream, with $0 spent and 0 abandoned tries. Charge such a try like an abandoned one, or name it under "Where a budget can still be passed". Unblocks A4 and E4.
+
+### Notes, not failed
+
+- A budget too small or too large for the counter stops the server with "limitNanos must be a whole number above 0", which names neither the setting nor the key's name.
+- If a try could not connect and the caller hangs up during the wait before the next one, that try is counted as abandoned and charged. It errs on the safe side.
+- With a 30 s timeout, a slow provider can use up a small budget with no answers to show for it. The README says such tries are charged, and this is the cost of that choice.
+- The comment above the price table still names only cheaper cached input as left out.
+- The link to pull request 17 still has to be checked once it is open.
