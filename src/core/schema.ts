@@ -16,6 +16,8 @@ export const chatRequestSchema = z.looseObject({
   max_completion_tokens: z.int().positive().nullish(),
   max_tokens: z.int().positive().nullish(),
   n: z.int().positive().nullish(),
+  /** A faster tier costs more than the price table says. */
+  service_tier: z.string().nullish(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;

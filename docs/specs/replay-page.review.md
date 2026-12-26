@@ -437,3 +437,52 @@ Verdict: PASS
 ### Notes, not failed
 
 - The roadmap's link to pull request 14 still has to be checked once that pull request is open.
+
+## Round 10, 2026-12-26
+
+Usage, cost and budgets: the new section, the Cost row on the ticket, the changed steps, the README and the budget code. Tested with Playwright (Chromium) at 360, 390 and 1280 px, at all four limits, with JavaScript off and under reduced motion. The server was run against a scripted upstream, and the gateway on its manual clock. The behaviour probe, the 94 tests and Lighthouse (100) were run by the builder and not repeated. Lines not named here stand as graded in round 9.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new section. The prices shown are real ones (rule 21).
+- A2 PASS: the new marks and table use the existing tokens.
+- A3 PASS: nothing under 12 px, sentence-case headline, tabular figures.
+- A4 FAIL: the page's sentences and numbers agree with `results/replay.json`, and all four models' standard rates, short and long, match the price list today. The README does not hold: failures 2, 3, 4 and 5.
+- A5 PASS: the section is drawn from the gateway's own replay, and says what is invented.
+- B1 PASS: both screenshots were retaken and match the page's present height.
+- B2 PASS: no sideways scroll at the three widths, no clipped table cell at 360 px, every control at least 44 px tall.
+- C1 PASS: the script is 34.3 KB gzipped against 40 KB.
+- D1 PASS: the section looks the same, pixel for pixel, with JavaScript off.
+- D2 PASS: and the same under reduced motion.
+- D3 PASS: page height stays 7586, 7369 and 6324 px at 360, 390 and 1280 px through every limit.
+- E1 PASS: no finding on the page.
+- E2 PASS: the section reads in order for a non-expert: what a token is, the bill, the budget, what it saves, why money is left over. At 390 px the four stopped calls stand out above and below the block of held ones and can be counted.
+- E3 PASS: the table has a caption and headers, and each drawing has a text label with its counts.
+- E4 FAIL: failures 1, 2, 3 and 5.
+- F1 PASS: criteria 2, 3, 5, 7, 10 and 11 hold.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+What held: 50 calls at one moment, two calls across midnight, a missing count, huge, null, fractional and infinite limits, `n`, a 30 MB body, a model with no price, and a budget of 0, null or words.
+
+### Reviewer's own lines
+
+- Told apart: yes. No sibling in `looks/` has a dark blue ground or a time axis.
+- Refined: yes. The new section keeps the page's spacing, type and drawing.
+
+Verdict: FAIL
+
+1. `src/core/gateway.ts`: money set aside can be lost for good. An upstream that answers 200 with the JSON body `null` makes `result.body.usage` throw after the reserve and before the charge. The caller gets a 500 and the amount stays held. Four such answers locked a $0.05 key, and on the manual clock the key was still refused 28 days later, since held money outlives the period. Treat a body that is not an object as a failed answer in `src/providers/openai-compatible.ts`, and settle the reservation in a `finally`, so that no error can skip it. Add a test. Unblocks E4.
+2. A caller that hangs up spends outside its budget. 20 calls reached the upstream and were dropped after 0.15 s: the key shows $0 spent, 0 answers and 0 abandoned tries. The provider may bill these just as it may bill a timed-out try, and an app with a short timeout does this all day. The README names only the gateway's own timeout. Charge the amount set aside when the caller leaves with a try out, or at least count the try in `abandoned_tries` and name the case under "Where a budget can still be passed". Unblocks E4 and A4.
+3. The cost can read low, and the README says only that it can read high. (a) `service_tier` passes through: a call asking for `priority` reached the upstream and was charged at the standard rate, where the price list has double for the fast tier. (b) OpenAI's caching guide says caching is on by default, and that for GPT-5.6 and later writing to the cache costs 1.25 times the input rate. All four models in the table are of that kind. So "The real cost is charged either way" and "Cheaper cached input is not applied, so a cost can read high" are not true as they stand. For a key with a budget, refuse or price a tier other than the standard one. Set aside and charge input with the cache-write rate, or state plainly that writes are left out and a cost can read low by up to a quarter of its input. Unblocks A4 and E4.
+4. README, "Run it locally": the budget example can never answer the README's own call. With `"budgetUsd":0.01` and a price of 2 and 10, the `curl` above it names no limit, gets 4,096 tokens, could cost $0.0411 and is refused every time. The usage command then shows only zeros. Raise the budget to 1, or add a `max_completion_tokens` to a call given in that step. Unblocks A4.
+5. `src/server.ts`, `MODEL_PRICES`: bad prices pass the check at the start. `{"input":null,"output":null}` starts and makes the model free. 0.0004 rounds to 0 for the same result, while the README says every price is a whole number of nanodollars. A `long` with no rates starts too, and one answer above its threshold turned the key's spending into `NaN.000000NaN` and refused every call after it. Read the variable with a zod schema that covers `long`, and refuse a rate that is not a whole number of nanodollars for a token, or say in the README that it is rounded. Unblocks E4 and A4.
+
+### Notes, not failed
+
+- A misspelt key setting, such as `budgetUSD`, is ignored without a word, so the key has no budget. A strict schema for `GATEWAY_KEYS` would catch it.
+- A very large `max_tokens` prints "$8.112963841460666e+26" in the error. It is refused correctly.
+- The README names images as a way past the prompt estimate. A file sent by its id is the same case.
+- Both upstreams share one price for a model name, so a fallback that charges more is counted at the first one's price.
+- On a phone "4" can end a line with "tries that were abandoned" on the next. Starting the sentence with a word would read better.
+- The control repo's entry for this look does not yet name the sixth mark, the full-height tick.
+- The roadmap's link to pull request 17 has to be checked once that pull request is open.

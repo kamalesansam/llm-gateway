@@ -34,7 +34,11 @@ const counted = (prompt: number, completion: number) =>
   });
 
 function setup(
-  reply: (request: ChatRequest, clock: ManualClock) => ProviderResult | Promise<ProviderResult>,
+  reply: (
+    request: ChatRequest,
+    clock: ManualClock,
+    signal?: AbortSignal,
+  ) => ProviderResult | Promise<ProviderResult>,
   {
     budget = DAY,
     prices = new Map([[MODEL, FLAT]]),
@@ -46,9 +50,9 @@ function setup(
   const provider: Provider = {
     name: "Line A",
     models: [MODEL],
-    complete: async (request) => {
+    complete: async (request, signal) => {
       sent.push(request);
-      return reply(request, clock);
+      return reply(request, clock, signal);
     },
   };
   const limit = { capacity: 50, refillPerSecond: 50 };
@@ -64,11 +68,12 @@ function setup(
     clock,
     onEvent: (event) => events.push(event),
   });
-  const send = (extra: object = {}, secret = SECRET) =>
+  const send = (extra: object = {}, secret = SECRET, signal?: AbortSignal) =>
     gateway.handle(
       new Request("http://gateway.test/v1/chat/completions", {
         method: "POST",
         headers: { authorization: `Bearer ${secret}` },
+        ...(signal ? { signal } : {}),
         body: JSON.stringify({
           model: MODEL,
           messages: [{ role: "user", content: "Hi" }],
@@ -130,17 +135,40 @@ describe("usage", () => {
     expect(await odd.usage()).toMatchObject({ prompt_tokens: 0, answers_without_cost: 1 });
   });
 
-  it("counts a try abandoned at the timeout, and charges nothing for it", async () => {
-    const { chat, usage } = setup(async (_request, clock) => {
+  it("counts a try abandoned at the timeout, and has the budget pay the most it could cost", async () => {
+    const { chat, usage, events } = setup(async (_request, clock) => {
       await clock.sleep(5000);
       return counted(1, 1);
     });
     expect((await chat({ max_tokens: 50 })).status).toBe(504);
-    expect(await usage()).toMatchObject({
-      abandoned_tries: 1,
-      answered: 0,
-      budget: { spent_usd: "0.000000000", set_aside_usd: "0.000000000" },
+    const used = await usage();
+    expect(used).toMatchObject({ abandoned_tries: 1, answered: 0, cost_usd: "0.000000000" });
+    const spent = Number((used["budget"] as { spent_usd: string }).spent_usd);
+    expect(spent).toBeCloseTo(events[0]!.mostNanos! / 1e9, 9);
+    expect(spent).toBeGreaterThan(0);
+  });
+
+  it("does the same when the caller hangs up", async () => {
+    const hangUp = new AbortController();
+    const { clock, send, usage, events } = setup((_request, _clock, signal) => {
+      hangUp.abort();
+      expect(signal?.aborted).toBe(true);
+      return { ok: false, status: 0, message: "gone", latencyMs: 0 };
     });
+    await clock.run(send({ max_tokens: 50 }, SECRET, hangUp.signal));
+    const used = await usage();
+    expect(used).toMatchObject({ abandoned_tries: 1, budget: { set_aside_usd: "0.000000000" } });
+    const spent = Number((used["budget"] as { spent_usd: string }).spent_usd);
+    expect(spent).toBeCloseTo(events[0]!.mostNanos! / 1e9, 9);
+  });
+
+  it("does not count a faster service tier at the standard price", async () => {
+    const { chat, usage, sent } = setup(() => counted(100, 20));
+    expect((await chat({ service_tier: "priority" })).status).toBe(400);
+    expect(sent).toHaveLength(0);
+    expect((await chat({ service_tier: "priority" }, OTHER)).status).toBe(200);
+    expect(await usage(OTHER)).toMatchObject({ answers_without_cost: 1 });
+    expect((await chat({ service_tier: "default", max_tokens: 50 })).status).toBe(200);
   });
 
   it("needs a known key, and answers only GET", async () => {
@@ -224,6 +252,14 @@ describe("a key's budget", () => {
     await chat({ max_tokens: 100 });
     expect(events[0]!.costNanos).toBe(events[0]!.mostNanos);
     expect(events[0]!.costNanos).toBeGreaterThan(100_000);
+  });
+
+  it("never keeps money set aside when handling an answer goes wrong", async () => {
+    const { chat, usage } = setup(() => ({ ok: true, latencyMs: 0, body: null as never }));
+    await expect(chat({ max_tokens: 100 })).rejects.toThrow();
+    const { budget } = (await usage()) as { budget: { set_aside_usd: string; spent_usd: string } };
+    expect(budget.set_aside_usd).toBe("0.000000000");
+    expect(Number(budget.spent_usd)).toBeGreaterThan(0);
   });
 
   it("charges nothing for a call that failed", async () => {

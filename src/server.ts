@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { Readable } from "node:stream";
+import { z } from "zod";
 import { systemClock } from "./core/clock.ts";
 import { DAY_MS, type BudgetConfig } from "./core/budget.ts";
 import { createGateway, type Gateway, type KeyConfig } from "./core/gateway.ts";
@@ -48,6 +49,45 @@ export function serve(gateway: Gateway): Server {
   });
 }
 
+const keysSchema = z.record(
+  z.string(),
+  z.strictObject({
+    name: z.string().min(1),
+    perSecond: z.number().positive(),
+    burst: z.number().min(1),
+    budgetUsd: z.number().positive().optional(),
+  }),
+);
+
+const dollarsPerMillion = z
+  .number()
+  .nonnegative()
+  .refine((rate) => Math.abs(rate * 1000 - Math.round(rate * 1000)) < 1e-6, {
+    message: "a price can have three decimals at most",
+  });
+const rateShape = { input: dollarsPerMillion, output: dollarsPerMillion };
+const pricesSchema = z.record(
+  z.string(),
+  z.strictObject({
+    ...rateShape,
+    long: z.strictObject({ ...rateShape, above: z.int().positive() }).exactOptional(),
+  }),
+);
+
+/** Reads one JSON setting. A key's secret is its place in the object, so an error leaves that out. */
+function setting<T>(env: NodeJS.ProcessEnv, name: string, schema: z.ZodType<T>): T {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(env[name] ?? "{}");
+  } catch {
+    throw new RangeError(`${name} is not valid JSON`);
+  }
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const { path, message } = parsed.error.issues[0]!;
+  throw new RangeError(`${name}: ${[path.slice(1).join("."), message].filter(Boolean).join(": ")}`);
+}
+
 const dailyBudget = (usd: number): BudgetConfig => ({
   limitNanos: Math.round(usd * NANOS_PER_DOLLAR),
   periodMs: DAY_MS,
@@ -63,7 +103,7 @@ const dailyBudget = (usd: number): BudgetConfig => ({
  * one, which gets the calls the first cannot answer for the models both list. Without an upstream the
  * server answers from a simulated provider.
  */
-function fromEnvironment(env: NodeJS.ProcessEnv): {
+export function fromEnvironment(env: NodeJS.ProcessEnv): {
   keys: Map<string, KeyConfig>;
   providers: Provider[];
   prices: Map<string, Price>;
@@ -71,17 +111,10 @@ function fromEnvironment(env: NodeJS.ProcessEnv): {
 } {
   const prices = new Map<string, Price>([
     ...Object.entries(PRICE_TABLE.models),
-    ...Object.entries(JSON.parse(env["MODEL_PRICES"] ?? "{}") as Record<string, Price>),
+    ...Object.entries(setting(env, "MODEL_PRICES", pricesSchema)),
   ]);
-  for (const [model, { input, output }] of prices)
-    if (!(input >= 0 && output >= 0))
-      throw new RangeError(`the price of ${model} needs an input and an output of 0 or more`);
   const keys = new Map<string, KeyConfig>();
-  const given = JSON.parse(env["GATEWAY_KEYS"] ?? "{}") as Record<
-    string,
-    { name: string; perSecond: number; burst: number; budgetUsd?: number }
-  >;
-  for (const [secret, key] of Object.entries(given)) {
+  for (const [secret, key] of Object.entries(setting(env, "GATEWAY_KEYS", keysSchema))) {
     keys.set(secret, {
       name: key.name,
       limit: { capacity: key.burst, refillPerSecond: key.perSecond },

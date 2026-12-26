@@ -10,6 +10,7 @@ import {
   DEFAULT_POLICY,
   route,
   type RetryPolicy,
+  type Routed,
   type Skip,
   type Try,
 } from "./route.ts";
@@ -66,7 +67,7 @@ export interface GatewayEvent {
   readonly skips: readonly Skip[];
   /** What the answer used, as the provider counted it. Null when there is no answer or no count. */
   readonly tokens: TokenCount | null;
-  /** What was charged to the key. Null when it is not known. */
+  /** What the answer cost, or the most it could have when a budget needs a figure. Null when not known. */
   readonly costNanos: number | null;
   /** The most the call could cost, set aside before it is sent. Null when its key has no budget. */
   readonly mostNanos: number | null;
@@ -93,6 +94,30 @@ function seconds(ms: number): string {
 
 /** The longest answer a call may get when its key has a budget and the call sets no limit itself. */
 const DEFAULT_MAX_TOKENS = 4096;
+
+/** The service tiers that cost what the price table says, or less. */
+const LISTED_TIERS: ReadonlySet<string> = new Set(["default", "auto", "flex"]);
+
+/** The provider's own count, or null when it sent none that can be used. */
+function tokensOf(usage: unknown): TokenCount | null {
+  const counted = usageSchema.safeParse(usage);
+  return counted.success
+    ? {
+        promptTokens: counted.data.prompt_tokens,
+        completionTokens: counted.data.completion_tokens,
+      }
+    : null;
+}
+
+/**
+ * Tries the gateway walked away from: those past the timeout, and the last one when the caller hung
+ * up on it. The provider may have done the work, and bill it.
+ */
+function abandonedTries(tries: readonly Try[], hungUp: boolean): number {
+  const last = tries.at(-1);
+  const dropped = hungUp && last?.outcome === "failed" && last.status === 0 ? 1 : 0;
+  return tries.filter((each) => each.outcome === "timed-out").length + dropped;
+}
 
 /** The request with a limit on its answer, so that the most it can cost is known before it is sent. */
 function limited(body: ChatRequest): { asked: ChatRequest; maxTokens: number } {
@@ -224,7 +249,17 @@ export function createGateway(config: GatewayConfig): Gateway {
       );
     }
 
-    const price = config.prices?.get(body.model);
+    const listed = LISTED_TIERS.has(body.service_tier ?? "default");
+    if (key.budget && !listed) {
+      return rejected(
+        400,
+        `This key has a budget, and the service tier ${body.service_tier} has no known price.`,
+        "unsupported",
+        "service_tier",
+        body.model,
+      );
+    }
+    const price = listed ? config.prices?.get(body.model) : undefined;
     let asked = body;
     let setAside = 0;
     if (key.budget && price) {
@@ -260,30 +295,30 @@ export function createGateway(config: GatewayConfig): Gateway {
       }
     }
 
-    const { result, tries, skips } = await route(providers, asked, {
-      clock: config.clock,
-      policy,
-      breakers,
-      random: config.random ?? Math.random,
-      signal: request.signal,
-    });
-    const counted = result.ok ? usageSchema.safeParse(result.body.usage) : null;
-    const tokens = counted?.success
-      ? {
-          promptTokens: counted.data.prompt_tokens,
-          completionTokens: counted.data.completion_tokens,
-        }
-      : null;
-    // An answer without a count is charged at the most it could have cost, so a budget still holds.
-    const unknownCost = key.budget ? setAside : null;
-    const cost = !result.ok ? 0 : tokens && price ? costNanos(price, tokens) : unknownCost;
-    if (key.budget) ledger.charge(secret, key.budget, setAside, cost ?? 0);
-    ledger.record(secret, {
-      answered: result.ok,
-      tokens,
-      costNanos: cost,
-      abandoned: tries.filter((each) => each.outcome === "timed-out").length,
-    });
+    // What the budget pays. Until the cost is known, that is the most it could be.
+    let charged = setAside;
+    let routed: Routed;
+    let tokens: TokenCount | null;
+    let cost: number | null;
+    try {
+      routed = await route(providers, asked, {
+        clock: config.clock,
+        policy,
+        breakers,
+        random: config.random ?? Math.random,
+        signal: request.signal,
+      });
+      const { result, tries } = routed;
+      tokens = result.ok ? tokensOf(result.body.usage) : null;
+      const unknownCost = key.budget ? setAside : null;
+      cost = !result.ok ? 0 : tokens && price ? costNanos(price, tokens) : unknownCost;
+      const abandoned = abandonedTries(tries, request.signal.aborted);
+      charged = (cost ?? 0) + abandoned * setAside;
+      ledger.record(secret, { answered: result.ok, tokens, costNanos: cost, abandoned });
+    } finally {
+      if (key.budget) ledger.charge(secret, key.budget, setAside, charged);
+    }
+    const { result, tries, skips } = routed;
     const provider = tries.at(-1)?.provider ?? null;
     const wait = result.ok ? 0 : (result.retryAfterMs ?? 0);
     const finish = (outcome: Outcome, status: number, answer: unknown, extra = {}) => {

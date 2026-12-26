@@ -56,7 +56,7 @@ Numbers written as {name} are filled by the build from the replay.
 - Give the batch job {budget} to spend, and {budget-stopped} of its calls are stopped. Its bill falls from {no-budget-spent} to {budget-spent}. The other two apps still get every answer.
 - Pair: nightly-batch. Rows: No budget, Budget, each with "{dollars} spent". Legend: Answered. Held at the gate. Stopped by the budget.
 - Before a call goes out, the gateway sets aside the most it could cost. When the answer is in, it gives back what was not used. So calls sent at the same moment cannot pass the budget together. The price of that is money left over: each stopped call could have cost {budget-most}, and {budget-unspent} was left at the end.
-- The two models are invented, and priced as two real ones: atlas-large as {price-large} and brook-small as {price-small}, from OpenAI's price list as read on {price-date}. Token counts are generated. {abandoned-tries} tries that were abandoned at the timeout are not in the table. A provider may bill for those too, and no answer says how much.
+- The two models are invented, and priced as two real ones: atlas-large as {price-large} and brook-small as {price-small}, from OpenAI's price list as read on {price-date}. Token counts are generated. The table leaves out {abandoned-tries} tries that were abandoned at the timeout. A provider may bill for those too, and no answer says how much.
 - Link: OpenAI's price list
 - h2: Why it matters
 - A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help desk gets an error.
