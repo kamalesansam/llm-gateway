@@ -530,3 +530,32 @@ Both are small, and a sentence in the README would close either.
 - With a 30 s timeout, a slow provider can use up a small budget with no answers to show for it. The README says such tries are charged, and this is the cost of that choice.
 - The comment above the price table still names only cheaper cached input as left out.
 - The link to pull request 17 still has to be checked once it is open.
+
+## Round 12, 2026-12-26
+
+A short round on the two failures of round 11 and the code beside them, over real HTTP and on the manual clock. The 102 tests pass. The page's own files did not change, so its lines stand as graded in rounds 10 and 11.
+
+### Round 11 failures
+
+- 1 CLOSED: the tier the answer reports is read. An answer marked `fast` to a call that named no tier, or `auto`, is now charged the amount set aside, $0.0411, where the list price is $0.024. The README says this can still fall short of the real price and to keep such a project on the standard tier.
+- 2 CLOSED: a 200 that broke off was sent twice, and both tries are counted in `abandoned_tries` and paid by the budget, $0.0203. A `null` body is treated the same way.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A4 PASS: both changed README bullets match what the code does.
+- E4 PASS: hang-ups before and during an answer are charged once each, a refused connection followed by a hang-up is charged nothing, and no money stays set aside after any of them. A budget outside $0.000001 to $1,000,000 stops the server with a message that names the setting.
+- F1 PASS: criteria 2 and 10 hold, and the test that rebuilds `results/replay.json` passes.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- The comment on `uncosted` in `src/core/ledger.ts` gives two reasons for an answer with no cost. A tier with no known price is now a third.
+- The link to pull request 17 still has to be checked once it is open.

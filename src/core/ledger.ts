@@ -16,7 +16,7 @@ import type { TokenCount } from "./prices.ts";
 export interface Usage extends TokenCount {
   readonly answered: number;
   readonly costNanos: number;
-  /** Answers with no cost in `costNanos`: the model has no price, or the answer had no token count. */
+  /** Answers with no cost in `costNanos`: no price is known for the model or its tier, or no count came. */
   readonly uncosted: number;
   /**
    * Tries with no usable answer that the provider may still bill: given up at the timeout, cut off
