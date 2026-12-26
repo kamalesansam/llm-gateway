@@ -1,5 +1,6 @@
+import { dollars } from "./core/prices.ts";
 import { rescued, type Closure, type Replay, type Tally, type Traced } from "./sim/replay.ts";
-import { outageCost } from "./sim/results.ts";
+import { outageCost, usageByCaller } from "./sim/results.ts";
 import { CALLERS, LINES, SCENARIO, type CallerName } from "./sim/scenario.ts";
 
 /** HTML for every drawing on the page. The build writes it into index.html and the page reuses it. */
@@ -10,10 +11,10 @@ const MID = 20;
 
 /**
  * The shape of a tick: above the line (answered), the same in two pieces (answered on a later try),
- * short below the line (refused or failed), across it (held at the gate), or hanging above it
- * without touching (passed over a closed line).
+ * short below the line (refused or failed), across it (held at the gate), hanging above it
+ * without touching (passed over a closed line), or the full height of the track (over budget).
  */
-export type TickKind = "up" | "broken" | "down" | "across" | "above";
+export type TickKind = "up" | "broken" | "down" | "across" | "above" | "full";
 
 export interface Tick {
   readonly at: number;
@@ -29,6 +30,7 @@ const SPANS: Record<TickKind, readonly (readonly [number, number])[]> = {
   down: [[MID, 29]],
   across: [[8, 28]],
   above: [[5, 13]],
+  full: [[0, 32]],
 };
 
 function segment(tick: Tick): string {
@@ -88,7 +90,9 @@ const tickOf = (call: Traced): Tick => ({
       ? "up"
       : call.outcome === "held"
         ? "across"
-        : "down",
+        : call.outcome === "over-budget"
+          ? "full"
+          : "down",
 });
 
 /** Every try one provider got, at the moment it got it. */
@@ -207,6 +211,31 @@ export function proofRows(direct: Replay, through: Replay): string {
   }).join("");
 }
 
+/** What each app's answers used: one row for each app. */
+export function usageRows(replay: Replay): string {
+  const usage = usageByCaller(replay);
+  const count = (tokens: number) => tokens.toLocaleString("en-US");
+  return CALLERS.map((caller) => {
+    const { promptTokens, completionTokens, costNanos } = usage[caller];
+    return `<tr><th scope="row" data-quoted>${caller}</th><td>${count(promptTokens)}</td><td>${count(completionTokens)}</td><td>${dollars(costNanos)}</td></tr>`;
+  }).join("");
+}
+
+/** The app that has a budget, drawn twice on the same axis: without one and with it. */
+export function budgetRows(caller: CallerName, without: Replay, withBudget: Replay): string {
+  const drawn = (name: string, replay: Replay) => {
+    const { answered, held, overBudget } = replay.byCaller[caller];
+    const spent = dollars(usageByCaller(replay)[caller].costNanos);
+    return row(
+      name,
+      `${spent} spent`,
+      replay.calls.filter((call) => call.caller === caller).map(tickOf),
+      `${caller}, ${name.toLowerCase()}: ${answered} calls answered, ${held} held and ${overBudget} over budget, for ${spent}.`,
+    );
+  };
+  return `<div class="pair"><h3 data-quoted>${caller}</h3>${drawn("No budget", without)}${drawn("Budget", withBudget)}</div>`;
+}
+
 /** Every call as a quiet tick, with the chosen one drawn strong. */
 export function strip(replay: Replay, selected: number): string {
   const all = replay.calls.map((call) => `M${call.at / 10} 12V28`).join("");
@@ -285,17 +314,17 @@ export function steps(call: Traced, replay: Replay): [string, string, string] {
     ];
   }
   const capacity = replay.rate * SCENARIO.burstSeconds;
-  const first = `The key belongs to ${call.caller}. Its bucket holds ${capacity} tokens and gains ${replay.rate} a second.`;
+  const first = `The key belongs to ${call.caller}. It may have ${capacity} calls saved up, and gains ${replay.rate} a second.`;
   if (call.outcome === "held") {
     return [
       first,
-      `The bucket was empty. The gateway answered 429 and said to come back in ${Math.ceil(call.retryAfterMs / 1000)} s.`,
+      `It had none left. The gateway answered 429 and said to come back in ${Math.ceil(call.retryAfterMs / 1000)} s.`,
       "The call never reached a provider, so it used none of the provider's limit.",
     ];
   }
   return [
     first,
-    `The bucket had a token to spend. After this call it held ${call.remaining}.`,
+    `It had a call to spend. After this one, ${call.remaining} ${call.remaining === 1 ? "was" : "were"} left.`,
     call.tries.length !== 1 || call.skips.length > 0 ? journey(call) : reached,
   ];
 }
@@ -304,13 +333,14 @@ export function steps(call: Traced, replay: Replay): [string, string, string] {
 export const callText = (call: Traced, replay: Replay): string =>
   `${call.id + 1} of ${replay.calls.length}, at ${secondsText(call.at)}`;
 
-/** One call printed as a ticket: four facts, then the three steps. */
+/** One call printed as a ticket: five facts, then the three steps. */
 export function ticket(call: Traced, replay: Replay): string {
   const facts: [string, string, boolean][] = [
     ["Call", callText(call, replay), false],
     ["From", call.caller, true],
     ["Asked for", call.model, true],
     ["Outcome", outcomeText(call), false],
+    ["Cost", call.costNanos ? dollars(call.costNanos) : "Nothing", false],
   ];
   const rows = facts
     .map(

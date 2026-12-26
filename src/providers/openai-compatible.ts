@@ -72,17 +72,17 @@ export function openAiCompatible(config: OpenAiCompatibleConfig): Provider {
           ...(wait === undefined ? {} : { retryAfterMs: wait }),
         };
       }
-      try {
-        const body = (await response.json()) as ChatCompletion;
-        return { ok: true, body, latencyMs: elapsed() };
-      } catch {
-        return {
-          ok: false,
-          status: 502,
-          message: `${config.name} sent an answer that is not JSON`,
-          latencyMs: elapsed(),
-        };
-      }
+      const body: unknown = await response.json().catch(() => null);
+      if (typeof body === "object" && body !== null && !Array.isArray(body))
+        return { ok: true, body: body as ChatCompletion, latencyMs: elapsed() };
+      // The caller may have hung up while the answer was being read.
+      return {
+        ok: false,
+        status: signal?.aborted ? 0 : 502,
+        message: `${config.name} sent an answer that is not a JSON object`,
+        latencyMs: elapsed(),
+        mayBeBilled: true,
+      };
     },
   };
 }

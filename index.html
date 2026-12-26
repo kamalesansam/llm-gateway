@@ -140,6 +140,66 @@
         </div>
       </section>
 
+      <section class="spend" aria-labelledby="spend-title">
+        <div class="copy">
+          <h2 id="spend-title">Every app has a bill, and can have a budget</h2>
+          <p>
+            Providers charge by the token, a piece of a word, for the text that goes in and the text that comes out.
+            The gateway counts both for each app. At <!--slot:default-rate--> calls a second for each, the stream
+            comes to this.
+          </p>
+        </div>
+        <table class="tally spend-table">
+          <caption class="visually-hidden">
+            What each app's answers used
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">App</th>
+              <th scope="col">Tokens in</th>
+              <th scope="col">Tokens out</th>
+              <th scope="col">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!--slot:usage-->
+          </tbody>
+        </table>
+        <div class="copy">
+          <p>
+            Give the batch job <!--slot:budget--> to spend, and <!--slot:budget-stopped--> of its calls are stopped. Its
+            bill falls from <!--slot:no-budget-spent--> to <!--slot:budget-spent-->. The other two apps still get
+            every answer.
+          </p>
+        </div>
+        <div class="pairs">
+          <!--slot:budget-rows-->
+          <ul class="legend">
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 3V20" /></svg>Answered</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 8V28" /></svg>Held at the gate</li>
+            <li><svg class="key" viewBox="0 0 12 32" aria-hidden="true"><path class="rail" d="M0 20H12" /><path d="M6 0V32" /></svg>Stopped by the budget</li>
+          </ul>
+        </div>
+        <div class="copy">
+          <p>
+            Before a call goes out, the gateway sets aside the most it could cost. When the answer is in, it gives back
+            what was not used. So calls sent at the same moment cannot pass the budget together. The price of that is
+            money left over: each stopped call could have cost <!--slot:budget-most-->, and
+            <!--slot:budget-unspent--> was left at the end.
+          </p>
+          <p class="small">
+            The two models are invented, and priced as two real ones: atlas-large as <span class="nowrap"><!--slot:price-large--></span> and
+            brook-small as <span class="nowrap"><!--slot:price-small--></span>, from OpenAI's price list as read on
+            <span class="nowrap"><!--slot:price-date--></span>. Token counts are generated.
+            The table leaves out <!--slot:abandoned-tries--> tries that were abandoned at the timeout. A provider may
+            bill for those too, and no answer says how much.
+          </p>
+          <div class="links">
+            <a class="textbtn" href="<!--slot:price-source-->">OpenAI's price list</a>
+          </div>
+        </div>
+      </section>
+
       <section class="why" aria-labelledby="why-title">
         <div class="copy">
           <h2 id="why-title">Why it matters</h2>
@@ -175,7 +235,7 @@
           </div>
         </div>
         <div class="ticket on-page" id="ticket" aria-live="polite"><!--slot:ticket--></div>
-        <p class="small">Answer times are simulated. No time is really spent.</p>
+        <p class="small">Answer times and costs are simulated. No time or money is really spent.</p>
       </section>
 
       <section class="next" aria-labelledby="next-title">
@@ -200,8 +260,8 @@
           </li>
           <li>
             <span class="step">Usage and a budget for each key</span>
-            <span class="state">Next</span>
-            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/4">Issue 4</a>
+            <span class="state">Shipped</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/pull/17">Pull request 17</a>
           </li>
           <li>
             <span class="step">A load test of the gateway itself</span>

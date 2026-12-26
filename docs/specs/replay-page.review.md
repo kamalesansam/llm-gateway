@@ -437,3 +437,125 @@ Verdict: PASS
 ### Notes, not failed
 
 - The roadmap's link to pull request 14 still has to be checked once that pull request is open.
+
+## Round 10, 2026-12-26
+
+Usage, cost and budgets: the new section, the Cost row on the ticket, the changed steps, the README and the budget code. Tested with Playwright (Chromium) at 360, 390 and 1280 px, at all four limits, with JavaScript off and under reduced motion. The server was run against a scripted upstream, and the gateway on its manual clock. The behaviour probe, the 94 tests and Lighthouse (100) were run by the builder and not repeated. Lines not named here stand as graded in round 9.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new section. The prices shown are real ones (rule 21).
+- A2 PASS: the new marks and table use the existing tokens.
+- A3 PASS: nothing under 12 px, sentence-case headline, tabular figures.
+- A4 FAIL: the page's sentences and numbers agree with `results/replay.json`, and all four models' standard rates, short and long, match the price list today. The README does not hold: failures 2, 3, 4 and 5.
+- A5 PASS: the section is drawn from the gateway's own replay, and says what is invented.
+- B1 PASS: both screenshots were retaken and match the page's present height.
+- B2 PASS: no sideways scroll at the three widths, no clipped table cell at 360 px, every control at least 44 px tall.
+- C1 PASS: the script is 34.3 KB gzipped against 40 KB.
+- D1 PASS: the section looks the same, pixel for pixel, with JavaScript off.
+- D2 PASS: and the same under reduced motion.
+- D3 PASS: page height stays 7586, 7369 and 6324 px at 360, 390 and 1280 px through every limit.
+- E1 PASS: no finding on the page.
+- E2 PASS: the section reads in order for a non-expert: what a token is, the bill, the budget, what it saves, why money is left over. At 390 px the four stopped calls stand out above and below the block of held ones and can be counted.
+- E3 PASS: the table has a caption and headers, and each drawing has a text label with its counts.
+- E4 FAIL: failures 1, 2, 3 and 5.
+- F1 PASS: criteria 2, 3, 5, 7, 10 and 11 hold.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+What held: 50 calls at one moment, two calls across midnight, a missing count, huge, null, fractional and infinite limits, `n`, a 30 MB body, a model with no price, and a budget of 0, null or words.
+
+### Reviewer's own lines
+
+- Told apart: yes. No sibling in `looks/` has a dark blue ground or a time axis.
+- Refined: yes. The new section keeps the page's spacing, type and drawing.
+
+Verdict: FAIL
+
+1. `src/core/gateway.ts`: money set aside can be lost for good. An upstream that answers 200 with the JSON body `null` makes `result.body.usage` throw after the reserve and before the charge. The caller gets a 500 and the amount stays held. Four such answers locked a $0.05 key, and on the manual clock the key was still refused 28 days later, since held money outlives the period. Treat a body that is not an object as a failed answer in `src/providers/openai-compatible.ts`, and settle the reservation in a `finally`, so that no error can skip it. Add a test. Unblocks E4.
+2. A caller that hangs up spends outside its budget. 20 calls reached the upstream and were dropped after 0.15 s: the key shows $0 spent, 0 answers and 0 abandoned tries. The provider may bill these just as it may bill a timed-out try, and an app with a short timeout does this all day. The README names only the gateway's own timeout. Charge the amount set aside when the caller leaves with a try out, or at least count the try in `abandoned_tries` and name the case under "Where a budget can still be passed". Unblocks E4 and A4.
+3. The cost can read low, and the README says only that it can read high. (a) `service_tier` passes through: a call asking for `priority` reached the upstream and was charged at the standard rate, where the price list has double for the fast tier. (b) OpenAI's caching guide says caching is on by default, and that for GPT-5.6 and later writing to the cache costs 1.25 times the input rate. All four models in the table are of that kind. So "The real cost is charged either way" and "Cheaper cached input is not applied, so a cost can read high" are not true as they stand. For a key with a budget, refuse or price a tier other than the standard one. Set aside and charge input with the cache-write rate, or state plainly that writes are left out and a cost can read low by up to a quarter of its input. Unblocks A4 and E4.
+4. README, "Run it locally": the budget example can never answer the README's own call. With `"budgetUsd":0.01` and a price of 2 and 10, the `curl` above it names no limit, gets 4,096 tokens, could cost $0.0411 and is refused every time. The usage command then shows only zeros. Raise the budget to 1, or add a `max_completion_tokens` to a call given in that step. Unblocks A4.
+5. `src/server.ts`, `MODEL_PRICES`: bad prices pass the check at the start. `{"input":null,"output":null}` starts and makes the model free. 0.0004 rounds to 0 for the same result, while the README says every price is a whole number of nanodollars. A `long` with no rates starts too, and one answer above its threshold turned the key's spending into `NaN.000000NaN` and refused every call after it. Read the variable with a zod schema that covers `long`, and refuse a rate that is not a whole number of nanodollars for a token, or say in the README that it is rounded. Unblocks E4 and A4.
+
+### Notes, not failed
+
+- A misspelt key setting, such as `budgetUSD`, is ignored without a word, so the key has no budget. A strict schema for `GATEWAY_KEYS` would catch it.
+- A very large `max_tokens` prints "$8.112963841460666e+26" in the error. It is refused correctly.
+- The README names images as a way past the prompt estimate. A file sent by its id is the same case.
+- Both upstreams share one price for a model name, so a fallback that charges more is counted at the first one's price.
+- On a phone "4" can end a line with "tries that were abandoned" on the next. Starting the sentence with a word would read better.
+- The control repo's entry for this look does not yet name the sixth mark, the full-height tick.
+- The roadmap's link to pull request 17 has to be checked once that pull request is open.
+
+## Round 11, 2026-12-26
+
+A short round on the fixes of round 10: the same reproductions against the new code, over real HTTP and on the manual clock, the reworded README, and the page at 360, 390 and 1280 px. Lines not named here stand as graded in round 10.
+
+### Round 10 failures
+
+- 1 CLOSED: a `null` body now gives a 502 with nothing left set aside. An error thrown while an answer is handled charges the most the call could cost and frees the rest, and 28 days on the key is answered again.
+- 2 CLOSED: of 20 calls dropped after 0.15 s, 4 reached the upstream, each was charged at its most and counted in `abandoned_tries`, and the other 16 got a 429. Hanging up while the answer is being read is caught too.
+- 3 CLOSED as worded, with a gap: a key with a budget gets a 400 for `priority`, `fast` or any unknown tier, for another key the cost counts as not known, and the README gives the cache rates correctly (1.25 and 2.5 times). The gap is failure 1 below.
+- 4 CLOSED: the README's server command and `curl` give a 200 at $0.0103, and the usage command shows it.
+- 5 CLOSED: null rates, a fourth decimal, a `long` with no rates, an extra field, a misspelt `budgetUSD` and a budget given as text all stop the server. No message held the key.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A4 FAIL: failures 1 and 2 below. The changed sentence on the page is true and reads better.
+- B1 PASS: both screenshots were retaken and match the page's height.
+- B2 PASS: no sideways scroll at the three widths.
+- C1 PASS: the script is 34.5 KB gzipped against 40 KB.
+- D3 PASS: page height stays 7586, 7369 and 6324 px at 360, 390 and 1280 px through every limit.
+- E4 FAIL: failures 1 and 2 below. 50 calls at once and calls across midnight still hold.
+- F1 PASS: criteria 2, 3 and 10 hold.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: FAIL
+
+Both are small, and a sentence in the README would close either.
+
+1. `src/core/gateway.ts`: `auto` and no tier at all are taken to cost what the table says, or less. OpenAI's Fast mode guide says a project can be set to Fast, and then requests that name no tier use it, at double the price. The answer reports the tier it ran on in `service_tier`, and the gateway does not read it: an answer marked `fast` with 1,000 tokens each way was charged $0.012 where the list says $0.024. Read the answer's `service_tier` and treat a tier with no price as an unknown cost, or say in the README that the upstream project must be on the standard tier, and correct the comment on `LISTED_TIERS`. Unblocks A4 and E4.
+2. README: "When the cost is not known, a budget pays the most it could be" is not true of a 200 that breaks off or cannot be read. The upstream answered, and may bill, but the gateway calls it a failure, sends it once more and charges nothing: two tries reached the upstream, with $0 spent and 0 abandoned tries. Charge such a try like an abandoned one, or name it under "Where a budget can still be passed". Unblocks A4 and E4.
+
+### Notes, not failed
+
+- A budget too small or too large for the counter stops the server with "limitNanos must be a whole number above 0", which names neither the setting nor the key's name.
+- If a try could not connect and the caller hangs up during the wait before the next one, that try is counted as abandoned and charged. It errs on the safe side.
+- With a 30 s timeout, a slow provider can use up a small budget with no answers to show for it. The README says such tries are charged, and this is the cost of that choice.
+- The comment above the price table still names only cheaper cached input as left out.
+- The link to pull request 17 still has to be checked once it is open.
+
+## Round 12, 2026-12-26
+
+A short round on the two failures of round 11 and the code beside them, over real HTTP and on the manual clock. The 102 tests pass. The page's own files did not change, so its lines stand as graded in rounds 10 and 11.
+
+### Round 11 failures
+
+- 1 CLOSED: the tier the answer reports is read. An answer marked `fast` to a call that named no tier, or `auto`, is now charged the amount set aside, $0.0411, where the list price is $0.024. The README says this can still fall short of the real price and to keep such a project on the standard tier.
+- 2 CLOSED: a 200 that broke off was sent twice, and both tries are counted in `abandoned_tries` and paid by the budget, $0.0203. A `null` body is treated the same way.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A4 PASS: both changed README bullets match what the code does.
+- E4 PASS: hang-ups before and during an answer are charged once each, a refused connection followed by a hang-up is charged nothing, and no money stays set aside after any of them. A budget outside $0.000001 to $1,000,000 stops the server with a message that names the setting.
+- F1 PASS: criteria 2 and 10 hold, and the test that rebuilds `results/replay.json` passes.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- The comment on `uncosted` in `src/core/ledger.ts` gives two reasons for an answer with no cost. A tier with no known price is now a third.
+- The link to pull request 17 still has to be checked once it is open.

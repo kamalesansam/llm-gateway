@@ -4,7 +4,7 @@ import { systemClock } from "../src/core/clock.ts";
 import { createGateway, type GatewayEvent, type KeyConfig } from "../src/core/gateway.ts";
 import type { Provider } from "../src/core/provider.ts";
 import { simulated } from "../src/providers/simulated.ts";
-import { serve } from "../src/server.ts";
+import { fromEnvironment, serve } from "../src/server.ts";
 
 // The gateway over real HTTP on a port the system picks, called with the platform's fetch.
 describe("HTTP server", () => {
@@ -61,6 +61,47 @@ describe("HTTP server", () => {
   it("refuses a call with no key", async () => {
     const response = await fetch(`${base}/v1/models`);
     expect(response.status).toBe(401);
+  });
+});
+
+describe("the server's settings", () => {
+  const key = { name: "me", perSecond: 1, burst: 4 };
+  const read = (keys: unknown, prices: unknown = {}) =>
+    fromEnvironment({
+      GATEWAY_KEYS: typeof keys === "string" ? keys : JSON.stringify(keys),
+      MODEL_PRICES: JSON.stringify(prices),
+    });
+
+  it("turns a budget in dollars into one for each UTC day", () => {
+    const { keys, prices } = read(
+      { "a-secret": { ...key, budgetUsd: 0.5 } },
+      { mine: { input: 0.125, output: 2 } },
+    );
+    expect(keys.get("a-secret")?.budget).toEqual({ limitNanos: 500_000_000, periodMs: 86_400_000 });
+    expect(prices.get("mine")).toEqual({ input: 0.125, output: 2 });
+    expect(prices.has("gpt-6-luna")).toBe(true);
+  });
+
+  it("turns down a misspelt or unusable key, and never prints its secret", () => {
+    for (const bad of [
+      { "a-secret": { ...key, budgetUSD: 5 } },
+      { "a-secret": { ...key, budgetUsd: 0 } },
+      { "a-secret": { ...key, burst: null } },
+      '{"a-secret": oops',
+    ]) {
+      expect(() => read(bad)).toThrow(/^GATEWAY_KEYS(?!.*a-secret)/);
+    }
+  });
+
+  it("turns down a price that would make a sum wrong", () => {
+    for (const bad of [
+      { input: null, output: null },
+      { input: 0.0004, output: 1 },
+      { input: -1, output: 1 },
+      { input: 1, output: 1, long: { above: 10 } },
+    ]) {
+      expect(() => read({}, { mine: bad })).toThrow(/^MODEL_PRICES/);
+    }
   });
 });
 

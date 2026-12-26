@@ -1,7 +1,10 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { Readable } from "node:stream";
+import { z } from "zod";
 import { systemClock } from "./core/clock.ts";
+import { DAY_MS, type BudgetConfig } from "./core/budget.ts";
 import { createGateway, type Gateway, type KeyConfig } from "./core/gateway.ts";
+import { NANOS_PER_DOLLAR, PRICE_TABLE, type Price } from "./core/prices.ts";
 import type { Provider } from "./core/provider.ts";
 import { openAiCompatible } from "./providers/openai-compatible.ts";
 import { simulated } from "./providers/simulated.ts";
@@ -46,27 +49,76 @@ export function serve(gateway: Gateway): Server {
   });
 }
 
+const keysSchema = z.record(
+  z.string(),
+  z.strictObject({
+    name: z.string().min(1),
+    perSecond: z.number().positive(),
+    burst: z.number().min(1),
+    budgetUsd: z.number().min(0.000001).max(1_000_000).optional(),
+  }),
+);
+
+const dollarsPerMillion = z
+  .number()
+  .nonnegative()
+  .refine((rate) => Math.abs(rate * 1000 - Math.round(rate * 1000)) < 1e-6, {
+    message: "a price can have three decimals at most",
+  });
+const rateShape = { input: dollarsPerMillion, output: dollarsPerMillion };
+const pricesSchema = z.record(
+  z.string(),
+  z.strictObject({
+    ...rateShape,
+    long: z.strictObject({ ...rateShape, above: z.int().positive() }).exactOptional(),
+  }),
+);
+
+/** Reads one JSON setting. A key's secret is its place in the object, so an error leaves that out. */
+function setting<T>(env: NodeJS.ProcessEnv, name: string, schema: z.ZodType<T>): T {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(env[name] ?? "{}");
+  } catch {
+    throw new RangeError(`${name} is not valid JSON`);
+  }
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const { path, message } = parsed.error.issues[0]!;
+  throw new RangeError(`${name}: ${[path.slice(1).join("."), message].filter(Boolean).join(": ")}`);
+}
+
+const dailyBudget = (usd: number): BudgetConfig => ({
+  limitNanos: Math.round(usd * NANOS_PER_DOLLAR),
+  periodMs: DAY_MS,
+});
+
 /**
- * GATEWAY_KEYS is a JSON object: {"<secret>": {"name": "helpdesk", "perSecond": 1, "burst": 4}}.
+ * GATEWAY_KEYS is a JSON object: {"<secret>": {"name": "helpdesk", "perSecond": 1, "burst": 4}}. A
+ * key may also have "budgetUsd", what it may spend in a UTC day. Prices come from the table in the
+ * repo, and MODEL_PRICES adds to it or replaces them, in dollars for a million tokens:
+ * {"my-model": {"input": 1, "output": 5}}.
  * With UPSTREAM_BASE_URL, UPSTREAM_API_KEY and UPSTREAM_MODELS (comma separated) set, calls go to
  * that OpenAI-compatible upstream. The same three with FALLBACK_ in place of UPSTREAM_ add a second
  * one, which gets the calls the first cannot answer for the models both list. Without an upstream the
  * server answers from a simulated provider.
  */
-function fromEnvironment(env: NodeJS.ProcessEnv): {
+export function fromEnvironment(env: NodeJS.ProcessEnv): {
   keys: Map<string, KeyConfig>;
   providers: Provider[];
+  prices: Map<string, Price>;
   mode: string;
 } {
+  const prices = new Map<string, Price>([
+    ...Object.entries(PRICE_TABLE.models),
+    ...Object.entries(setting(env, "MODEL_PRICES", pricesSchema)),
+  ]);
   const keys = new Map<string, KeyConfig>();
-  const given = JSON.parse(env["GATEWAY_KEYS"] ?? "{}") as Record<
-    string,
-    { name: string; perSecond: number; burst: number }
-  >;
-  for (const [secret, key] of Object.entries(given)) {
+  for (const [secret, key] of Object.entries(setting(env, "GATEWAY_KEYS", keysSchema))) {
     keys.set(secret, {
       name: key.name,
       limit: { capacity: key.burst, refillPerSecond: key.perSecond },
+      ...(key.budgetUsd === undefined ? {} : { budget: dailyBudget(key.budgetUsd) }),
     });
   }
   const providers = ["UPSTREAM", "FALLBACK"].flatMap((prefix) => {
@@ -81,7 +133,12 @@ function fromEnvironment(env: NodeJS.ProcessEnv): {
     return [openAiCompatible({ name, baseUrl, apiKey, models, fetch, clock: systemClock })];
   });
   if (providers.length > 0) {
-    return { keys, providers, mode: providers.map((provider) => provider.name).join(", then ") };
+    return {
+      keys,
+      providers,
+      prices,
+      mode: providers.map((provider) => provider.name).join(", then "),
+    };
   }
   const stand = simulated({
     name: "Simulated",
@@ -91,11 +148,16 @@ function fromEnvironment(env: NodeJS.ProcessEnv): {
     seed: 1,
     clock: systemClock,
   });
-  return { keys, providers: [stand], mode: "a simulated provider (no upstream configured)" };
+  return {
+    keys,
+    providers: [stand],
+    prices,
+    mode: "a simulated provider (no upstream configured)",
+  };
 }
 
 if (import.meta.main) {
-  const { keys, providers, mode } = fromEnvironment(process.env);
+  const { keys, providers, prices, mode } = fromEnvironment(process.env);
   if (keys.size === 0) {
     console.error("Set GATEWAY_KEYS to at least one key. See the README.");
     process.exit(1);
@@ -104,6 +166,7 @@ if (import.meta.main) {
   const gateway = createGateway({
     keys,
     providers,
+    prices,
     clock: systemClock,
     onBreaker: ({ provider, from, to }) => console.log(`breaker for ${provider}: ${from} to ${to}`),
   });

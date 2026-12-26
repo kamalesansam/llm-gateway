@@ -14,10 +14,11 @@ At rest, top to bottom:
 4. A table: one row for each app, with sent, answered, held and lost.
 5. The proof: each app's calls drawn twice, with no gateway and through it, with the count answered beside each.
 6. A line that keeps failing is closed: Line A drawn twice, with no breaker and with one, with the tries wasted beside each, between two short pieces of text.
-7. Why it matters: two paragraphs.
-8. One call, step by step: a strip with every call and the chosen one marked, five text buttons, and the call's ticket on the pale ground.
-9. What is next: seven rows and the primary button.
-10. The credit.
+7. Every app has a bill, and can have a budget: a table of tokens and cost for each app, then the batch job drawn twice, with no budget and with one, with the money spent beside each, and a small legend of the three marks in it.
+8. Why it matters: two paragraphs.
+9. One call, step by step: a strip with every call and the chosen one marked, five text buttons, and the call's ticket on the pale ground.
+10. What is next: seven rows and the primary button.
+11. The credit.
 
 On load the hero's ticks arrive from left to right in 4 s. On a tap of a limit button the graph, the table and the ticket are redrawn at that limit, at once. On a tap of a picker, or a tap or drag on the strip, the strip's mark moves and the ticket prints that call. Nothing else changes and nothing below moves.
 
@@ -49,20 +50,28 @@ Numbers written as {name} are filled by the build from the replay.
 - Line A is down for {down-seconds} seconds. Without a circuit breaker, the gateway goes on calling it and wastes {wasted-without} tries. With one, it wastes {wasted-with}. It stops after {breaker-failures} failures in a row and passes the next calls straight to Line B. After {breaker-seconds} seconds it lets one call through, to see if the line is back. If that call fails, the wait starts again.
 - Pair: Line A. Rows: No breaker, Breaker, each with "{n} tries wasted".
 - It costs something too. The gateway learns that a line is back only when it looks, so Line A stayed closed for {closed-late} after it had recovered. Both ways, every call that got past the gate is answered. The breaker saves wasted tries, and a little time. The slowest answer to a call meant for Line A in the outage took {outage-slowest-with}, against {outage-slowest-without}.
+- h2: Every app has a bill, and can have a budget
+- Providers charge by the token, a piece of a word, for the text that goes in and the text that comes out. The gateway counts both for each app. At {default-rate} calls a second for each, the stream comes to this.
+- Table headers: App, Tokens in, Tokens out, Cost. One row for each app, for its answers at the default limit.
+- Give the batch job {budget} to spend, and {budget-stopped} of its calls are stopped. Its bill falls from {no-budget-spent} to {budget-spent}. The other two apps still get every answer.
+- Pair: nightly-batch. Rows: No budget, Budget, each with "{dollars} spent". Legend: Answered. Held at the gate. Stopped by the budget.
+- Before a call goes out, the gateway sets aside the most it could cost. When the answer is in, it gives back what was not used. So calls sent at the same moment cannot pass the budget together. The price of that is money left over: each stopped call could have cost {budget-most}, and {budget-unspent} was left at the end.
+- The two models are invented, and priced as two real ones: atlas-large as {price-large} and brook-small as {price-small}, from OpenAI's price list as read on {price-date}. Token counts are generated. The table leaves out {abandoned-tries} tries that were abandoned at the timeout. A provider may bill for those too, and no answer says how much.
+- Link: OpenAI's price list
 - h2: Why it matters
 - A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help desk gets an error.
 - Providers have bad minutes too. They slow down, drop calls or go dark, and every app that calls them does the same. A gateway handles both in one place: each app has its own allowance, and a call that fails goes to a provider that works.
 - h2: One call, step by step
 - Drag along the stream, or tap it, to pick a call. Its ticket shows what the gateway did with it at the limit chosen above.
 - Pickers: Earlier call, Later call, Next call turned away, Next call sent again, Next call passed over.
-- Ticket facts: Call ("{n} of {calls}, at {t} s"), From, Asked for, Outcome ("Held at the gate", "Answered by {line}", "Answered on try {n}", "Refused by {line}", "Failed at {line}").
-- Ticket steps, through the gateway: "The key belongs to {app}. Its bucket holds {capacity} tokens and gains {rate} a second." Then "The bucket had a token to spend. After this call it held {n}." or "The bucket was empty. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} s." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "{model} runs on {line}, which failed. The app got an error." or "The call never reached a provider, so it used none of the provider's limit."
+- Ticket facts: Call ("{n} of {calls}, at {t} s"), From, Asked for, Outcome ("Held at the gate", "Answered by {line}", "Answered on try {n}", "Refused by {line}", "Failed at {line}"), Cost ("{dollars}" or "Nothing").
+- Ticket steps, through the gateway: "The key belongs to {app}. It may have {capacity} calls saved up, and gains {rate} a second." Then "It had a call to spend. After this one, {n} were left." or "It had none left. The gateway answered 429 and said to come back in {n} s." Then "{model} runs on {line}, which answered in {n} s." or "{model} runs on {line}, which refused the call. Its own limit was spent." or "{model} runs on {line}, which failed. The app got an error." or "The call never reached a provider, so it used none of the provider's limit."
 - Third step of a call tried more than once: a clause for each provider in the order it was tried ("{line} failed twice.", "{line} was over its limit, then answered.", "{line} gave no answer in {timeout} s."), then "That took {n} s." or "No one answered. The app heard after {n} s."
 - Third step of a call that passed over a closed line: "{line} was closed, so it was passed over." in its place among the clauses above, then "{line} answered." and "That took {n} s."
 - Ticket steps, with no gateway: "With no gateway, {app} calls the provider on the account every app shares." "Nothing counts this app's calls apart from the others." Then the provider's step as above.
-- Answer times are simulated. No time is really spent.
+- Answer times and costs are simulated. No time or money is really spent.
 - h2: What is next
-- Rows: Limits for each key, and this replay (Shipped, Pull request 8). Retries, timeouts and a second provider to fall back on (Shipped, Pull request 12). A circuit breaker for each provider (Shipped, Pull request 14). Usage and a budget for each key (Next, Issue 4). A load test of the gateway itself (Next, Issue 5). A learned router, rebuilt from the RouteLLM paper (Next, Issue 6). A recorded run against a real provider (Next, Issue 7).
+- Rows: Limits for each key, and this replay (Shipped, Pull request 8). Retries, timeouts and a second provider to fall back on (Shipped, Pull request 12). A circuit breaker for each provider (Shipped, Pull request 14). Usage and a budget for each key (Shipped, Pull request 17). A load test of the gateway itself (Next, Issue 5). A learned router, rebuilt from the RouteLLM paper (Next, Issue 6). A recorded run against a real provider (Next, Issue 7).
 - Primary button: Read the source
 - Credit: A project by Sam Kamalesan. Code under the MIT licence. Old Standard TT and Overpass are set under the SIL Open Font Licence. The calls on this page are generated and the providers are simulated.
 - 404: This page does not exist. The link may be old, or the address may have a typo. Button: Back to the gateway. Picture: the page's first screen on a phone.
@@ -101,11 +110,12 @@ JS: under 40 KB gzipped (the gateway, its schema library and the page script). I
 7. Every control is at least 44 px tall and reachable by keyboard with a visible focus ring. (B2, E3)
 8. Lighthouse mobile performance is 90 or more with no layout shift. (C4)
 9. The closed line and the calls that passed over it are drawn on the provider's row at the time they happened, and the two outage figures are the counts in `results/replay.json`. (A4, A5)
-10. The page could not be taken for any sibling in the control repo's `looks/`. (Told apart)
+10. The token counts, the costs and the budget figures are those in `results/replay.json`, and the page names the price list and the day it was read. (A4, A5)
+11. The page could not be taken for any sibling in the control repo's `looks/`. (Told apart)
 
 ## Out of scope
 
-Usage, a real provider. A way for the visitor to type their own stream.
+A real provider. A budget the visitor can set. A way for the visitor to type their own stream.
 
 ## Decisions taken
 
@@ -115,6 +125,9 @@ Usage, a real provider. A way for the visitor to type their own stream.
 - The proof stays at the default limit whatever the visitor chose, so its sentences stay true.
 
 - The scripted trouble sits clear of the burst, so each effect can be seen alone. A refused try and a failed one share a mark, and the ticket says which it was.
+- No key has a budget in the hero or the proof, so every figure there stands on the limits alone. The section on spending turns the batch job's budget on, as the section on the closed line turns the breaker off.
+- The budget is ten cents, and the size of each app's calls is a round number, all set once before the replay was run with them.
+- "Token" means a piece of a word on this page. The code's token bucket is told on the ticket as calls saved up.
 - The code says a breaker is open when it lets nothing through. The page says the line is closed, which is what a reader who has never met a circuit breaker expects, and what a train graph calls it.
 - The breaker opens after 3 failures and waits 2 s, set once before the replay was run. The gateway's own default is 5 and 30 s, too long for a stream of 30 s.
 

@@ -1,12 +1,22 @@
+import type { Usage } from "../core/ledger.ts";
+import { PRICE_TABLE } from "../core/prices.ts";
 import {
   replayDirect,
   replayThroughGateway,
   tally,
+  usageOf,
   type Replay,
   type Tally,
   type Traced,
 } from "./replay.ts";
-import { generateStream, LINES, SCENARIO, type CallerName } from "./scenario.ts";
+import {
+  CALLERS,
+  generateStream,
+  LINES,
+  SCENARIO,
+  type Call,
+  type CallerName,
+} from "./scenario.ts";
 
 /** The two apps that keep an even pace, taken together: the ones the gateway is there to protect. */
 export interface Steady extends Tally {
@@ -35,9 +45,17 @@ export interface OutageCost {
   readonly closedToMs: number | null;
 }
 
+/** One app's calls with a budget or without one, and what they came to. */
+export interface Spend extends Tally {
+  readonly usage: Usage;
+  /** Of the calls the budget stopped, the smallest amount one had to set aside. Null when none was. */
+  readonly smallestStoppedNanos: number | null;
+}
+
 export interface Summary {
   readonly rate: number | null;
   readonly byCaller: Readonly<Record<CallerName, Tally>>;
+  readonly usage: Readonly<Record<CallerName, Usage>>;
   readonly total: Tally;
   readonly steady: Steady;
 }
@@ -54,6 +72,16 @@ export interface Results {
     readonly line: string;
     readonly withBreaker: OutageCost;
     readonly withoutBreaker: OutageCost;
+  };
+  readonly prices: { readonly source: string; readonly readOn: string };
+  /** The default rate, with a budget for the batch job and with none. */
+  readonly budget: {
+    readonly caller: CallerName;
+    readonly limitNanos: number;
+    readonly withBudget: Spend;
+    readonly withoutBudget: Spend;
+    /** The other two apps, beside the job with a budget. */
+    readonly steady: Steady;
   };
 }
 
@@ -101,11 +129,35 @@ export function outageCost({ calls, closures }: Replay): OutageCost {
   };
 }
 
-const summary = ({ rate, calls, byCaller, total }: Replay): Summary => ({
-  rate,
-  byCaller,
-  total,
-  steady: steadyApps(calls),
+export function spendOf(caller: CallerName, { calls, byCaller }: Replay): Spend {
+  const own = calls.filter((call) => call.caller === caller);
+  const stopped = own.flatMap((call) =>
+    call.outcome === "over-budget" && call.mostNanos !== null ? [call.mostNanos] : [],
+  );
+  return {
+    ...byCaller[caller],
+    usage: usageOf(own),
+    smallestStoppedNanos: stopped.length > 0 ? Math.min(...stopped) : null,
+  };
+}
+
+export const usageByCaller = ({ calls }: Replay): Record<CallerName, Usage> =>
+  Object.fromEntries(
+    CALLERS.map((caller) => [caller, usageOf(calls.filter((call) => call.caller === caller))]),
+  ) as Record<CallerName, Usage>;
+
+/** The stream at the default rate, with the scenario's budget on the one key it is for. */
+export function replayWithBudget(stream: readonly Call[]): Promise<Replay> {
+  const { caller, ...budget } = SCENARIO.budget;
+  return replayThroughGateway(stream, SCENARIO.defaultRate, { budgets: { [caller]: budget } });
+}
+
+const summary = (replay: Replay): Summary => ({
+  rate: replay.rate,
+  byCaller: replay.byCaller,
+  usage: usageByCaller(replay),
+  total: replay.total,
+  steady: steadyApps(replay.calls),
 });
 
 export async function buildResults(): Promise<Results> {
@@ -113,6 +165,10 @@ export async function buildResults(): Promise<Results> {
   const gateway: Summary[] = [];
   for (const rate of SCENARIO.rates)
     gateway.push(summary(await replayThroughGateway(stream, rate)));
+  const open = await replayThroughGateway(stream, SCENARIO.defaultRate);
+  const unbroken = await replayThroughGateway(stream, SCENARIO.defaultRate, { breaker: null });
+  const budgeted = await replayWithBudget(stream);
+  const { caller, limitNanos } = SCENARIO.budget;
   return {
     what: "A seeded stream of generated calls replayed against two simulated providers with scripted trouble, straight and through the gateway. Rebuilt by npm run replay.",
     scenario: SCENARIO,
@@ -121,8 +177,16 @@ export async function buildResults(): Promise<Results> {
     gateway,
     outage: {
       line: OUTAGE.line.name,
-      withBreaker: outageCost(await replayThroughGateway(stream, SCENARIO.defaultRate)),
-      withoutBreaker: outageCost(await replayThroughGateway(stream, SCENARIO.defaultRate, null)),
+      withBreaker: outageCost(open),
+      withoutBreaker: outageCost(unbroken),
+    },
+    prices: { source: PRICE_TABLE.source, readOn: PRICE_TABLE.readOn },
+    budget: {
+      caller,
+      limitNanos,
+      withBudget: spendOf(caller, budgeted),
+      withoutBudget: spendOf(caller, open),
+      steady: steadyApps(budgeted.calls),
     },
   };
 }

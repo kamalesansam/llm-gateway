@@ -75,8 +75,14 @@ describe("OpenAI-compatible adapter", () => {
     });
   });
 
-  it("reports a 200 that is not JSON as a failure", async () => {
-    const { provider } = adapter(() => new Response("<html>", { status: 200 }));
-    expect(await provider.complete(request)).toMatchObject({ ok: false, status: 502 });
+  it("reports a 200 that is not a JSON object as a failure", async () => {
+    for (const body of ["<html>", "null", "[]", "7"]) {
+      const { provider } = adapter(() => new Response(body, { status: 200 }));
+      expect(await provider.complete(request)).toMatchObject({
+        ok: false,
+        status: 502,
+        mayBeBilled: true,
+      });
+    }
   });
 });
