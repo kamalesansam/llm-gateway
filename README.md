@@ -68,7 +68,20 @@ The job stops well short of its ten cents. Each stopped call could have cost $0.
 
 The limit is a trade. At 1 call a second `search`, which asks for more than that, has 7 of its own calls held. At 5 a second the batch job gets enough through that 28 calls are refused by both providers, 6 of them from the two steady apps: a fallback cannot help when both are full. The file holds all three.
 
-Every number here comes from `npm run replay`, which rebuilds `results/replay.json` from seed 20261223. A test rebuilds it on every run and fails if the file and the code disagree. The replay's callers do not try again themselves, which many real clients would.
+Every number above comes from `npm run replay`, which rebuilds `results/replay.json` from seed 20261223. A test rebuilds it on every run and fails if the file and the code disagree. The replay's callers do not try again themselves, which many real clients would.
+
+What the gateway itself adds is measured, not simulated. `npm run load` sends the same calls to a stand-in provider twice: straight, and through the real gateway server with the limit, the breaker and a budget all on. The provider is a small `node:http` server that reads each call and sends back a fixed answer at once, so the difference between the columns is the gateway's. Five rounds; each figure is the middle round, with the lowest and highest in brackets:
+
+| Measure | No gateway | Gateway | Source |
+| --- | --- | --- | --- |
+| Time to answer at 500 calls a second: median | 0.15 ms (0.14 to 0.17) | 0.98 ms (0.75 to 1.12) | `results/load.json` |
+| p95 | 0.23 ms (0.22 to 0.27) | 3.54 ms (1.55 to 3.67) | `results/load.json` |
+| p99 | 0.36 ms (0.33 to 0.38) | 9.75 ms (5.42 to 11.53) | `results/load.json` |
+| Calls a second, flat out with 32 callers | 13,911 (12,518 to 14,035) | 1,910 (1,637 to 2,125) | `results/load.json` |
+
+One gateway process has one thread, and it was busy the whole of the flat-out spell, so about 1,900 calls a second was its ceiling on that machine. The provider was busy 60% of the time when it was called straight: 13,911 calls a second is the most the caller could send, and the provider's own ceiling is higher.
+
+Measured on 2026-12-27 by [a GitHub Actions run](https://github.com/kamalesansam/llm-gateway/actions/runs/52064459220) on a hosted machine with 4 cores (AMD EPYC 7763) and Node 26.15.0. The caller, the gateway and the provider are three processes on that machine, so no time on a network is counted. Every pull request runs the same test and keeps its result as an artifact. Hosted machines differ, so expect other figures, and no test compares them.
 
 ## How it works
 
@@ -99,6 +112,7 @@ flowchart LR
 - **A timeout can cost twice.** An abandoned try is aborted, but the provider may already have done the work and billed it. So a timed-out call moves to the next provider and never goes back to the slow one.
 - **One bucket token for each call**, however many tries it takes. The providers see the extra tries; the app does not pay for them.
 - **The replay's clock wakes sleepers in order.** Calls overlap, so a retry's wait cannot just push time forward. `ManualClock` holds every pending wait and moves from one to the next, which makes 30 seconds of overlapping calls run in milliseconds and give the same result each time.
+- **The load test does not wait for answers.** Calls leave at seeded random moments, and each one's time runs from the moment it was due. A test that waits for one answer before it sends the next call would hide a slow spell, because it stops sending while the spell lasts. The provider is a separate process as well: a first version ran it inside the gateway, which left out the gateway's own call over HTTP and made it look more than twice as fast on the same laptop.
 - **No HTTP framework.** The gateway speaks the platform's `Request` and `Response`. `src/server.ts` is about 30 lines of `node:http` around it. A framework would add a dependency and nothing the gateway needs yet.
 - **The limit is checked before the body is read.** A held call costs the gateway a map lookup and never reaches a provider, so it spends none of the provider's limit.
 - **zod 4** reads the request, and passes fields it does not know through to the provider untouched.
@@ -116,6 +130,13 @@ The demo follows [`DESIGN.md`](DESIGN.md): a train graph drawn as a blueprint, w
 npm ci
 npm test
 npm run dev
+```
+
+The two commands behind the figures, the second of which takes about a minute:
+
+```bash
+npm run replay
+npm run load
 ```
 
 The server, answering from a simulated provider:
@@ -148,6 +169,5 @@ To call a real upstream, also set `UPSTREAM_BASE_URL`, `UPSTREAM_API_KEY` and `U
 
 ## What is next
 
-1. [#5](https://github.com/kamalesansam/llm-gateway/issues/5) A load test of the gateway itself.
-2. [#6](https://github.com/kamalesansam/llm-gateway/issues/6) A learned router, reproduced from the RouteLLM paper.
-3. [#7](https://github.com/kamalesansam/llm-gateway/issues/7) A recorded run against a real provider.
+1. [#6](https://github.com/kamalesansam/llm-gateway/issues/6) A learned router, reproduced from the RouteLLM paper.
+2. [#7](https://github.com/kamalesansam/llm-gateway/issues/7) A recorded run against a real provider.

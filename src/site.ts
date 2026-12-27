@@ -1,9 +1,12 @@
+import load from "../results/load.json" with { type: "json" };
 import { dollars, NANOS_PER_DOLLAR, PRICE_TABLE } from "./core/prices.ts";
 import {
   budgetRows,
   callText,
   featured,
   graphRows,
+  loadRows,
+  millisText,
   outageRows,
   proofRows,
   secondsText,
@@ -12,6 +15,7 @@ import {
   ticket,
   usageRows,
 } from "./render.ts";
+import type { LoadResults } from "./load/measure.ts";
 import { replayDirect, replayThroughGateway, usageOf } from "./sim/replay.ts";
 import { OUTAGE, outageCost, replayWithBudget, spendOf, steadyApps } from "./sim/results.ts";
 import { generateStream, SCENARIO } from "./sim/scenario.ts";
@@ -87,6 +91,7 @@ export async function siteSlots(): Promise<Record<string, string>> {
     ],
     ["the budget costs the two steady apps no answer", beside.answered === beside.sent],
     ["some tries were abandoned at the timeout", abandoned > 0],
+    ...loadClaims(load),
   ];
   const broken = claims.filter(([, holds]) => !holds).map(([claim]) => claim);
   if (broken.length > 0)
@@ -123,10 +128,7 @@ export async function siteSlots(): Promise<Record<string, string>> {
     "price-large": SCENARIO.pricedAs["atlas-large"],
     "price-small": SCENARIO.pricedAs["brook-small"],
     "price-source": PRICE_TABLE.source,
-    "price-date": new Date(PRICE_TABLE.readOn).toLocaleDateString("en-GB", {
-      dateStyle: "long",
-      timeZone: "UTC",
-    }),
+    "price-date": longDate(PRICE_TABLE.readOn),
     budget: `$${(limitNanos / NANOS_PER_DOLLAR).toFixed(2)}`,
     "budget-stopped": String(spend.with.overBudget),
     "budget-spent": dollars(spend.with.usage.costNanos),
@@ -145,8 +147,43 @@ export async function siteSlots(): Promise<Record<string, string>> {
     "picked-at": String(through.calls[selected]!.at),
     "picked-text": callText(through.calls[selected]!, through),
     ticket: ticket(through.calls[selected]!, through),
+    ...loadSlots(load),
   };
 }
+
+function loadClaims({ run, gateway, direct }: LoadResults): [string, boolean][] {
+  return [
+    ["the load test was measured on GitHub Actions", run !== null],
+    ["the gateway's thread was busy the whole time", gateway.busy.low > 0.99],
+    [
+      "a call through the gateway takes longer than one straight to the provider",
+      gateway.latencyMs.p50.median > direct.latencyMs.p50.median,
+    ],
+  ];
+}
+
+/** What the load test measured, from the committed result: the build does not run it again. */
+function loadSlots(results: LoadResults): Record<string, string> {
+  const { measuredOn, machine, settings, direct, gateway } = results;
+  return {
+    "load-rows": loadRows(results),
+    "load-rate": String(settings.steady.perSecond),
+    "load-half": millisText(gateway.latencyMs.p50.median),
+    "load-half-direct": millisText(direct.latencyMs.p50.median),
+    "load-most": millisText(gateway.latencyMs.p99.median),
+    "load-worst": millisText(gateway.latencyMs.p99.high),
+    "load-carried": Math.round(gateway.callsPerSecond.median).toLocaleString("en-US"),
+    "load-callers": String(settings.flatOut.callers),
+    "load-rounds": String(settings.rounds),
+    "load-date": longDate(measuredOn),
+    "load-cores": String(machine.cores),
+    "answer-from": String(SCENARIO.providerLatency.minMs / 1000),
+    "answer-to": String(SCENARIO.providerLatency.maxMs / 1000),
+  };
+}
+
+const longDate = (day: string): string =>
+  new Date(day).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** When each provider misbehaves, in whole seconds, for the caption. */
 function troubleSlots(): Record<string, string> {

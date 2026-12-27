@@ -15,10 +15,11 @@ At rest, top to bottom:
 5. The proof: each app's calls drawn twice, with no gateway and through it, with the count answered beside each.
 6. A line that keeps failing is closed: Line A drawn twice, with no breaker and with one, with the tries wasted beside each, between two short pieces of text.
 7. Every app has a bill, and can have a budget: a table of tokens and cost for each app, then the batch job drawn twice, with no budget and with one, with the money spent beside each, and a small legend of the three marks in it.
-8. Why it matters: two paragraphs.
-9. One call, step by step: a strip with every call and the chosen one marked, five text buttons, and the call's ticket on the pale ground.
-10. What is next: seven rows and the primary button.
-11. The credit.
+8. What the gateway itself adds: a table of measured times, straight to a provider and through the gateway, between two pieces of text.
+9. Why it matters: two paragraphs.
+10. One call, step by step: a strip with every call and the chosen one marked, five text buttons, and the call's ticket on the pale ground.
+11. What is next: seven rows and the primary button.
+12. The credit.
 
 On load the hero's ticks arrive from left to right in 4 s. On a tap of a limit button the graph, the table and the ticket are redrawn at that limit, at once. On a tap of a picker, or a tap or drag on the strip, the strip's mark moves and the ticket prints that call. Nothing else changes and nothing below moves.
 
@@ -28,7 +29,7 @@ The same order in one column. Text keeps to 34rem on the left. Each row puts its
 
 ## Content
 
-Numbers written as {name} are filled by the build from the replay.
+Numbers written as {name} are filled by the build from the replay, and those that start with load from `results/load.json`.
 
 - Title: llm-gateway: one busy app cannot crowd out the rest
 - h1: One app floods. The others still get answers.
@@ -58,6 +59,13 @@ Numbers written as {name} are filled by the build from the replay.
 - Before a call goes out, the gateway sets aside the most it could cost. When the answer is in, it gives back what was not used. So calls sent at the same moment cannot pass the budget together. The price of that is money left over: each stopped call could have cost {budget-most}, and {budget-unspent} was left at the end.
 - The two models are invented, and priced as two real ones: atlas-large as {price-large} and brook-small as {price-small}, from OpenAI's price list as read on {price-date}. Token counts are generated. The table leaves out {abandoned-tries} tries that were abandoned at the timeout. A provider may bill for those too, and no answer says how much.
 - Link: OpenAI's price list
+- h2: What the gateway itself adds
+- The calls above are simulated. This part is measured. The same calls were sent twice, {load-rate} a second: straight to a provider, and through the gateway's real server to that provider. It answers at once, so the difference is what the gateway adds.
+- Table headers: Answered, Half in, 95% in, 99% in. Rows: No gateway, Gateway.
+- Half of the calls were back in {load-half} through the gateway, against {load-half-direct} without it, and 99 in 100 in {load-most}. In the worst of {load-rounds} rounds that last figure was {load-worst}. The simulated models on this page take {answer-from} to {answer-to} s to answer.
+- Then {load-callers} callers sent calls as fast as they were answered. One gateway process carried {load-carried} a second. Its one thread was busy the whole time, so that was its limit on the machine that ran the test.
+- That was a GitHub Actions machine with {load-cores} cores, on {load-date}. The provider is a small server that reads each call and sends back a fixed answer. The callers, the gateway and the provider were three processes on that machine, so no time on a network is counted. The limit, the circuit breaker and a budget were all on. Each figure is the middle one of {load-rounds} rounds. The command is npm run load, and another machine will give other figures.
+- Link: Every round, as measured
 - h2: Why it matters
 - A model provider limits how many calls one account may send. When several apps share the account, they share the limit. One job that sends a burst can spend all of it, and then a customer waiting on the help desk gets an error.
 - Providers have bad minutes too. They slow down, drop calls or go dark, and every app that calls them does the same. A gateway handles both in one place: each app has its own allowance, and a call that fails goes to a provider that works.
@@ -71,7 +79,7 @@ Numbers written as {name} are filled by the build from the replay.
 - Ticket steps, with no gateway: "With no gateway, {app} calls the provider on the account every app shares." "Nothing counts this app's calls apart from the others." Then the provider's step as above.
 - Answer times and costs are simulated. No time or money is really spent.
 - h2: What is next
-- Rows: Limits for each key, and this replay (Shipped, Pull request 8). Retries, timeouts and a second provider to fall back on (Shipped, Pull request 12). A circuit breaker for each provider (Shipped, Pull request 14). Usage and a budget for each key (Shipped, Pull request 17). A load test of the gateway itself (Next, Issue 5). A learned router, rebuilt from the RouteLLM paper (Next, Issue 6). A recorded run against a real provider (Next, Issue 7).
+- Rows: Limits for each key, and this replay (Shipped, Pull request 8). Retries, timeouts and a second provider to fall back on (Shipped, Pull request 12). A circuit breaker for each provider (Shipped, Pull request 14). Usage and a budget for each key (Shipped, Pull request 17). A load test of the gateway itself (Shipped, Pull request 18). A learned router, rebuilt from the RouteLLM paper (Next, Issue 6). A recorded run against a real provider (Next, Issue 7).
 - Primary button: Read the source
 - Credit: A project by Sam Kamalesan. Code under the MIT licence. Old Standard TT and Overpass are set under the SIL Open Font Licence. The calls on this page are generated and the providers are simulated.
 - 404: This page does not exist. The link may be old, or the address may have a typo. Button: Back to the gateway. Picture: the page's first screen on a phone.
@@ -102,7 +110,7 @@ JS: under 40 KB gzipped (the gateway, its schema library and the page script). I
 ## Acceptance criteria
 
 1. At 390 px the first screen shows the headline, the standfirst and the top of the graph, with no sideways scroll at 360 px. (B1, B2)
-2. Every number on the page matches `results/replay.json`, and the build fails if a claim in the copy stops being true. (A4, A5)
+2. Every number on the page matches `results/replay.json` or `results/load.json`, and the build fails if a claim in the copy stops being true. (A4, A5)
 3. Pressing each limit redraws the graph, the table and the ticket, and the page's height does not change. (D3)
 4. The slider and the five pickers move the chosen call; the ticket has the same height for every call. (D3)
 5. States are told apart without colour, and amber appears only on the primary button and the focus ring. (A1, A2)
@@ -111,7 +119,8 @@ JS: under 40 KB gzipped (the gateway, its schema library and the page script). I
 8. Lighthouse mobile performance is 90 or more with no layout shift. (C4)
 9. The closed line and the calls that passed over it are drawn on the provider's row at the time they happened, and the two outage figures are the counts in `results/replay.json`. (A4, A5)
 10. The token counts, the costs and the budget figures are those in `results/replay.json`, and the page names the price list and the day it was read. (A4, A5)
-11. The page could not be taken for any sibling in the control repo's `looks/`. (Told apart)
+11. The load test's figures are those in `results/load.json`, the page says which machine and day they come from, and it says they are measured where the rest is simulated. (A4, A5)
+12. The page could not be taken for any sibling in the control repo's `looks/`. (Told apart)
 
 ## Out of scope
 
@@ -126,6 +135,7 @@ A real provider. A budget the visitor can set. A way for the visitor to type the
 
 - The scripted trouble sits clear of the burst, so each effect can be seen alone. A refused try and a failed one share a mark, and the ticket says which it was.
 - No key has a budget in the hero or the proof, so every figure there stands on the limits alone. The section on spending turns the batch job's budget on, as the section on the closed line turns the breaker off.
+- The load test's figures come from a hosted GitHub Actions machine, not from a laptop: anyone can open a pull request and see the same job run. The first run in CI was kept as it came, and measured again when the review of round 13 found that the provider ran inside the gateway's own process. No test compares the figures, since they belong to the machine.
 - The budget is ten cents, and the size of each app's calls is a round number, all set once before the replay was run with them.
 - "Token" means a piece of a word on this page. The code's token bucket is told on the ticket as calls saved up.
 - The code says a breaker is open when it lets nothing through. The page says the line is closed, which is what a reader who has never met a circuit breaker expects, and what a train graph calls it.
