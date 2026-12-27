@@ -1,22 +1,32 @@
 import { mulberry32 } from "../sim/random.ts";
 
+export interface LoadSettings {
+  readonly seed: number;
+  /** Each round drives both servers, and every other round starts with the other one. */
+  readonly rounds: number;
+  readonly warmUpSeconds: number;
+  /** For the time added to a call: calls sent at their own moments, however slow the answers are. */
+  readonly steady: { readonly perSecond: number; readonly seconds: number };
+  /** For the most it can carry: this many callers, each sending its next call when it has an answer. */
+  readonly flatOut: { readonly callers: number; readonly seconds: number };
+  readonly promptChars: number;
+  readonly maxTokens: number;
+}
+
 /**
  * Everything the load test is set to. The load itself was chosen before the first run. After it the
  * spells were made shorter, so that a run takes about a minute. Nothing was tuned to its result.
  */
-export const LOAD = {
+export const LOAD: LoadSettings = {
   seed: 20261227,
-  /** Each round drives both servers, and every other round starts with the other one. */
   rounds: 5,
   warmUpSeconds: 2,
-  /** For the time added to a call: calls sent at their own moments, however slow the answers are. */
   steady: { perSecond: 500, seconds: 5 },
-  /** For the most it can carry: this many callers, each sending its next call when it has an answer. */
   flatOut: { callers: 32, seconds: 2 },
   /** The size of a help desk call in the replay, at four characters for each token. */
   promptChars: 2400,
   maxTokens: 300,
-} as const;
+};
 
 export interface Percentiles {
   readonly p50: number;
@@ -55,7 +65,7 @@ export interface LoadResults {
   };
   /** The workflow run that measured it, or null when it was run by hand. */
   readonly run: string | null;
-  readonly settings: typeof LOAD;
+  readonly settings: LoadSettings;
   /** A server that reads each call and sends back a fixed answer: HTTP and nothing else. */
   readonly bare: TargetResult;
   readonly gateway: TargetResult;

@@ -200,6 +200,55 @@
         </div>
       </section>
 
+      <section class="load" aria-labelledby="load-title">
+        <div class="copy">
+          <h2 id="load-title">What the gateway itself adds</h2>
+          <p>
+            The calls above are simulated. This part is measured. The gateway's real server was sent
+            <!--slot:load-rate--> calls a second, with a provider that answers at once, so the time that is left is
+            HTTP and the gateway's own work.
+          </p>
+        </div>
+        <table class="tally spend-table">
+          <caption class="visually-hidden">
+            How soon calls were answered, with HTTP alone and through the gateway
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Answered</th>
+              <th scope="col">Half in</th>
+              <th scope="col">95% in</th>
+              <th scope="col">99% in</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!--slot:load-rows-->
+          </tbody>
+        </table>
+        <div class="copy">
+          <p>
+            Half of the calls were back in <!--slot:load-half-->, and 99 in 100 in <!--slot:load-most-->. In the
+            worst of <!--slot:load-rounds--> rounds that last figure was <!--slot:load-worst-->. The simulated models
+            on this page take <span class="nowrap"><!--slot:answer-from--> to <!--slot:answer-to--> s</span> to answer.
+          </p>
+          <p>
+            Then <!--slot:load-callers--> callers sent calls as fast as they were answered. One gateway process
+            answered <!--slot:load-carried--> a second. Its one thread was busy the whole time, so that is the most it
+            can carry on this machine.
+          </p>
+          <p class="small">
+            HTTP alone is a server that reads each call and sends back a fixed answer. The limit, the circuit breaker
+            and a budget were all on in the gateway. Each figure is the middle one of <!--slot:load-rounds--> rounds,
+            measured on <span class="nowrap"><!--slot:load-date--></span> on a GitHub Actions machine with
+            <!--slot:load-cores--> cores. The callers ran on the same machine, so no time on a network is counted. The
+            command is <span class="nowrap">npm run load</span>, and another machine will give other figures.
+          </p>
+          <div class="links">
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/blob/main/results/load.json">Every round, as measured</a>
+          </div>
+        </div>
+      </section>
+
       <section class="why" aria-labelledby="why-title">
         <div class="copy">
           <h2 id="why-title">Why it matters</h2>
@@ -265,8 +314,8 @@
           </li>
           <li>
             <span class="step">A load test of the gateway itself</span>
-            <span class="state">Next</span>
-            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/issues/5">Issue 5</a>
+            <span class="state">Shipped</span>
+            <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/pull/18">Pull request 18</a>
           </li>
           <li>
             <span class="step">A learned router, rebuilt from the RouteLLM paper</span>

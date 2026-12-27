@@ -1,8 +1,9 @@
 import { fork } from "node:child_process";
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
+import committed from "../results/load.json" with { type: "json" };
 import { systemClock } from "../src/core/clock.ts";
-import { arrivals, percentile, percentiles, summarise } from "../src/load/measure.ts";
+import { arrivals, LOAD, percentile, percentiles, summarise } from "../src/load/measure.ts";
 
 describe("percentiles", () => {
   const hundred = Array.from({ length: 100 }, (_, n) => n + 1);
@@ -42,6 +43,16 @@ describe("the summary over rounds", () => {
     expect(result.latencyMs.p95).toEqual({ median: 4, low: 2, high: 8 });
     expect(result.callsPerSecond).toEqual({ median: 500, low: 250, high: 1000 });
     expect(result.rounds).toHaveLength(3);
+  });
+});
+
+describe("the committed result", () => {
+  it("was measured with the settings in the code, and its summary is that of its rounds", () => {
+    expect(committed.settings).toEqual(LOAD);
+    for (const target of [committed.bare, committed.gateway]) {
+      expect(target.rounds).toHaveLength(LOAD.rounds);
+      expect(summarise(target.rounds)).toEqual(target);
+    }
   });
 });
 

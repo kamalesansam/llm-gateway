@@ -1,0 +1,177 @@
+{
+  "measuredOn": "2026-12-27",
+  "machine": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cores": 4,
+    "system": "Linux 7.0.0-1024-azure",
+    "node": "v26.15.0"
+  },
+  "run": "https://github.com/kamalesansam/llm-gateway/actions/runs/52063382403",
+  "settings": {
+    "seed": 20261227,
+    "rounds": 5,
+    "warmUpSeconds": 2,
+    "steady": {
+      "perSecond": 500,
+      "seconds": 5
+    },
+    "flatOut": {
+      "callers": 32,
+      "seconds": 2
+    },
+    "promptChars": 2400,
+    "maxTokens": 300
+  },
+  "bare": {
+    "latencyMs": {
+      "p50": {
+        "median": 0.086,
+        "low": 0.084,
+        "high": 0.12
+      },
+      "p95": {
+        "median": 0.147,
+        "low": 0.144,
+        "high": 0.177
+      },
+      "p99": {
+        "median": 0.198,
+        "low": 0.185,
+        "high": 0.253
+      }
+    },
+    "callsPerSecond": {
+      "median": 27996.611,
+      "low": 21118.485,
+      "high": 29158.965
+    },
+    "busy": {
+      "median": 0.598,
+      "low": 0.591,
+      "high": 0.625
+    },
+    "rounds": [
+      {
+        "latencyMs": {
+          "p50": 0.12,
+          "p95": 0.177,
+          "p99": 0.253
+        },
+        "callsPerSecond": 21118.485,
+        "busy": 0.625
+      },
+      {
+        "latencyMs": {
+          "p50": 0.086,
+          "p95": 0.147,
+          "p99": 0.198
+        },
+        "callsPerSecond": 29158.965,
+        "busy": 0.595
+      },
+      {
+        "latencyMs": {
+          "p50": 0.085,
+          "p95": 0.144,
+          "p99": 0.223
+        },
+        "callsPerSecond": 26875.733,
+        "busy": 0.601
+      },
+      {
+        "latencyMs": {
+          "p50": 0.084,
+          "p95": 0.144,
+          "p99": 0.185
+        },
+        "callsPerSecond": 27996.611,
+        "busy": 0.598
+      },
+      {
+        "latencyMs": {
+          "p50": 0.093,
+          "p95": 0.161,
+          "p99": 0.192
+        },
+        "callsPerSecond": 28188.516,
+        "busy": 0.591
+      }
+    ]
+  },
+  "gateway": {
+    "latencyMs": {
+      "p50": {
+        "median": 0.256,
+        "low": 0.199,
+        "high": 0.263
+      },
+      "p95": {
+        "median": 0.419,
+        "low": 0.297,
+        "high": 0.469
+      },
+      "p99": {
+        "median": 0.751,
+        "low": 0.369,
+        "high": 3.267
+      }
+    },
+    "callsPerSecond": {
+      "median": 6627.076,
+      "low": 6130.447,
+      "high": 7547.385
+    },
+    "busy": {
+      "median": 1,
+      "low": 1,
+      "high": 1
+    },
+    "rounds": [
+      {
+        "latencyMs": {
+          "p50": 0.263,
+          "p95": 0.419,
+          "p99": 3.267
+        },
+        "callsPerSecond": 6627.076,
+        "busy": 1
+      },
+      {
+        "latencyMs": {
+          "p50": 0.199,
+          "p95": 0.297,
+          "p99": 0.369
+        },
+        "callsPerSecond": 7547.385,
+        "busy": 1
+      },
+      {
+        "latencyMs": {
+          "p50": 0.263,
+          "p95": 0.469,
+          "p99": 0.751
+        },
+        "callsPerSecond": 6130.447,
+        "busy": 1
+      },
+      {
+        "latencyMs": {
+          "p50": 0.211,
+          "p95": 0.343,
+          "p99": 0.689
+        },
+        "callsPerSecond": 7041.919,
+        "busy": 1
+      },
+      {
+        "latencyMs": {
+          "p50": 0.256,
+          "p95": 0.467,
+          "p99": 1.17
+        },
+        "callsPerSecond": 6227.873,
+        "busy": 1
+      }
+    ]
+  }
+}

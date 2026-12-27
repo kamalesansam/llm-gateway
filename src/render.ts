@@ -1,4 +1,5 @@
 import { dollars } from "./core/prices.ts";
+import type { LoadResults } from "./load/measure.ts";
 import { rescued, type Closure, type Replay, type Tally, type Traced } from "./sim/replay.ts";
 import { outageCost, usageByCaller } from "./sim/results.ts";
 import { CALLERS, LINES, SCENARIO, type CallerName } from "./sim/scenario.ts";
@@ -236,6 +237,13 @@ export function budgetRows(caller: CallerName, without: Replay, withBudget: Repl
   return `<div class="pair"><h3 data-quoted>${caller}</h3>${drawn("No budget", without)}${drawn("Budget", withBudget)}</div>`;
 }
 
+/** The time a call takes with no model to wait for: HTTP by itself, then through the gateway. */
+export function loadRows({ bare, gateway }: Pick<LoadResults, "bare" | "gateway">): string {
+  const drawn = (name: string, { latencyMs: { p50, p95, p99 } }: LoadResults["bare"]) =>
+    `<tr><th scope="row">${name}</th>${[p50, p95, p99].map(({ median }) => `<td>${millisText(median)}</td>`).join("")}</tr>`;
+  return drawn("HTTP alone", bare) + drawn("Gateway", gateway);
+}
+
 /** Every call as a quiet tick, with the chosen one drawn strong. */
 export function strip(replay: Replay, selected: number): string {
   const all = replay.calls.map((call) => `M${call.at / 10} 12V28`).join("");
@@ -248,6 +256,8 @@ export function strip(replay: Replay, selected: number): string {
 
 /** The space does not break, so a unit never starts a line on its own. */
 export const secondsText = (ms: number) => `${(ms / 1000).toFixed(1)}\u00a0s`;
+
+export const millisText = (ms: number) => `${ms.toFixed(2)}\u00a0ms`;
 
 export function outcomeText(call: Traced): string {
   if (call.outcome === "held") return "Held at the gate";
