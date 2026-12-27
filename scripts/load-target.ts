@@ -5,47 +5,27 @@ import { DAY_MS } from "../src/core/budget.ts";
 import { systemClock } from "../src/core/clock.ts";
 import { createGateway } from "../src/core/gateway.ts";
 import { NANOS_PER_DOLLAR, PRICE_TABLE } from "../src/core/prices.ts";
-import { simulated } from "../src/providers/simulated.ts";
+import { openAiCompatible } from "../src/providers/openai-compatible.ts";
 import { serve } from "../src/server.ts";
 
 // One server under test, in a process of its own so that it does not share a thread with the caller.
+// With a provider's address it is the gateway in front of that provider, and without one it is the provider.
 // Started by load.ts, which reads the port and how busy the thread was over the process channel.
 
 /** More than any run can use, so that nothing is held and every call takes the whole path. */
 const PLENTY = { capacity: 1e9, refillPerSecond: 1e9 };
 
-/** The real server and gateway with every feature on, and a provider that answers in no time. */
-function gateway(): Server {
-  const provider = simulated({
-    name: "Instant",
-    models: ["atlas-large"],
-    limit: PLENTY,
-    latency: { minMs: 0, maxMs: 0 },
-    seed: 1,
-    clock: systemClock,
-  });
-  const budget = { limitNanos: 1_000_000 * NANOS_PER_DOLLAR, periodMs: DAY_MS };
-  return serve(
-    createGateway({
-      keys: new Map([["load-test-key", { name: "load", limit: PLENTY, budget }]]),
-      providers: [provider],
-      prices: new Map([["atlas-large", PRICE_TABLE.models["gpt-6.2-sol"]]]),
-      clock: systemClock,
-    }),
-  );
-}
-
-/** What node:http costs by itself: the call is read to its end and a fixed answer of the same size goes back. */
-function bare(): Server {
+/** A provider that answers at once: the call is read to its end and a fixed answer goes back. */
+function provider(): Server {
   const answer = JSON.stringify({
-    id: "sim-instant-100000",
+    id: "stand-in",
     object: "chat.completion",
     created: 1_798_000_000,
     model: "atlas-large",
     choices: [
       {
         index: 0,
-        message: { role: "assistant", content: "Simulated answer from Instant." },
+        message: { role: "assistant", content: "A fixed answer from the stand-in provider." },
         finish_reason: "stop",
       },
     ],
@@ -60,7 +40,29 @@ function bare(): Server {
   });
 }
 
-const server = process.argv[2] === "bare" ? bare() : gateway();
+/** The real server and gateway with every feature on, calling the provider over HTTP as it would a real one. */
+function gateway(baseUrl: string): Server {
+  const upstream = openAiCompatible({
+    name: "Stand-in",
+    baseUrl,
+    apiKey: "stand-in-key",
+    models: ["atlas-large"],
+    fetch,
+    clock: systemClock,
+  });
+  const budget = { limitNanos: 1_000_000 * NANOS_PER_DOLLAR, periodMs: DAY_MS };
+  return serve(
+    createGateway({
+      keys: new Map([["load-test-key", { name: "load", limit: PLENTY, budget }]]),
+      providers: [upstream],
+      prices: new Map([["atlas-large", PRICE_TABLE.models["gpt-6.2-sol"]]]),
+      clock: systemClock,
+    }),
+  );
+}
+
+const providerUrl = process.argv[2];
+const server = providerUrl === undefined ? provider() : gateway(providerUrl);
 let since = performance.eventLoopUtilization();
 process.on("message", () => {
   const now = performance.eventLoopUtilization();

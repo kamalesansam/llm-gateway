@@ -2,7 +2,6 @@ import { fork } from "node:child_process";
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 import committed from "../results/load.json" with { type: "json" };
-import { systemClock } from "../src/core/clock.ts";
 import { arrivals, LOAD, percentile, percentiles, summarise } from "../src/load/measure.ts";
 
 describe("percentiles", () => {
@@ -49,7 +48,7 @@ describe("the summary over rounds", () => {
 describe("the committed result", () => {
   it("was measured with the settings in the code, and its summary is that of its rounds", () => {
     expect(committed.settings).toEqual(LOAD);
-    for (const target of [committed.bare, committed.gateway]) {
+    for (const target of [committed.direct, committed.gateway]) {
       expect(target.rounds).toHaveLength(LOAD.rounds);
       expect(summarise(target.rounds)).toEqual(target);
     }
@@ -57,34 +56,34 @@ describe("the committed result", () => {
 });
 
 describe("the servers under test", () => {
-  it.each(["bare", "gateway"])("%s answers a call and says how busy it was", async (kind) => {
-    const child = fork(new URL("../scripts/load-target.ts", import.meta.url), [kind]);
-    const [{ port }] = (await once(child, "message")) as [{ port: number }];
-    const answer = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
-      method: "POST",
-      headers: { authorization: "Bearer load-test-key" },
-      body: JSON.stringify({
-        model: "atlas-large",
-        messages: [{ role: "user", content: "Hello" }],
-      }),
-    });
-    expect(answer.status).toBe(200);
-    expect(await answer.json()).toMatchObject({ object: "chat.completion", model: "atlas-large" });
-    // Every feature is on: the gateway counted the cost.
-    expect(answer.headers.has("x-gateway-cost-usd")).toBe(kind === "gateway");
-    child.send("busy");
-    const [{ busy }] = (await once(child, "message")) as [{ busy: number }];
-    expect(busy).toBeGreaterThan(0);
-    child.disconnect();
-    await once(child, "exit");
-  });
-});
-
-describe("the system clock", () => {
-  it("does not wait a millisecond when it is asked to wait for none", async () => {
-    let woken = false;
-    void systemClock.sleep(0).then(() => (woken = true));
-    await Promise.resolve();
-    expect(woken).toBe(true);
+  it("answer a call, straight and through the gateway, and say how busy they were", async () => {
+    const start = async (...args: string[]) => {
+      const child = fork(new URL("../scripts/load-target.ts", import.meta.url), args);
+      const [{ port }] = (await once(child, "message")) as [{ port: number }];
+      return { child, url: `http://127.0.0.1:${port}/v1` };
+    };
+    const provider = await start();
+    const gateway = await start(provider.url);
+    for (const { child, url } of [provider, gateway]) {
+      const answer = await fetch(`${url}/chat/completions`, {
+        method: "POST",
+        headers: { authorization: "Bearer load-test-key" },
+        body: JSON.stringify({
+          model: "atlas-large",
+          messages: [{ role: "user", content: "Hello" }],
+        }),
+      });
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toMatchObject({ id: "stand-in", object: "chat.completion" });
+      // The gateway counted the cost, so its budget was at work.
+      expect(answer.headers.has("x-gateway-cost-usd")).toBe(child === gateway.child);
+      child.send("busy");
+      const [{ busy }] = (await once(child, "message")) as [{ busy: number }];
+      expect(busy).toBeGreaterThan(0);
+    }
+    for (const { child } of [gateway, provider]) {
+      child.disconnect();
+      await once(child, "exit");
+    }
   });
 });

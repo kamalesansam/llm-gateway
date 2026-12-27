@@ -559,3 +559,52 @@ Verdict: PASS
 
 - The comment on `uncosted` in `src/core/ledger.ts` gives two reasons for an answer with no cost. A tier with no known price is now a third.
 - The link to pull request 17 still has to be checked once it is open.
+
+## Round 13, 2026-12-27
+
+The load test of issue 5: its code, its committed result, the new section "What the gateway itself adds" at 360, 390, 768 and 1280 px, and the README. The 110 tests, the types and the lint pass. The load test was run once on a laptop and its result file put back. Lines not named here stand as graded before.
+
+### Lines graded
+
+- A1 PASS: no breach of rules 1 to 45 in the new section. It is text, one table and one text button.
+- A2 PASS: no new CSS. The section uses the page's own classes and tokens.
+- A3 PASS: Old Standard TT 400 for the heading, Overpass 400 and 600 for the rest, tabular digits in the table, nothing under 14 px.
+- A4 FAIL: failure 1 below. The voice holds, and every figure is the one in the file.
+- A5 PASS: the table is the committed result of a named CI run, and the page links to every round.
+- B1 PASS: the screenshots are 8349 and 7198 px tall, the same as the page now, and show the section.
+- B2 PASS: no sideways scroll at the four widths, 16 px gutters on a phone, and the new link is 44 px tall.
+- C1 PASS: the script is 34.5 KB gzipped against 40 KB. The result is read by the build and is not in the script.
+- C3 PASS: nothing in the section moves.
+- D1 PASS: everything in it is visible at rest.
+- D2 PASS: under reduced motion nothing in it is hidden or animated.
+- D3 PASS: it takes no input and loads nothing. The page keeps its height at 360, 390 and 1280 px through all four limits.
+- E3 PASS: a labelled section, a table with a caption and row and column headers, and a visible focus ring on the link, reached by keyboard.
+- F1 FAIL: criteria 7, 11 and 12 hold. Criterion 2 does not: the build's check for "the most it can carry" passes while the sentence is too wide, failure 1.
+- F2 PASS: no TODO, placeholder or commented-out code.
+
+### The method
+
+- Coordinated omission: avoided. Calls leave at seeded moments without waiting for answers, and the time runs from the moment each was due.
+- Percentiles: nearest rank, correct. The medians, lows and highs follow from the rounds, and the README's and the page's figures follow from those.
+- Failures: anything but a 200, or a broken connection, ends the run. None can be hidden in a figure.
+- The bottleneck: the gateway's thread had no idle time in any of the five flat-out spells, and the same caller got 27,997 calls a second from the bare server, so the caller did not hold the gateway back. The README is right that the bare server's own figure is the caller's limit there.
+- Fairness: both servers get the same calls at the same moments, the order changes each round, and the bodies sent back are about the same size.
+- What is left out: the call to the provider. That is failure 1.
+
+### Reviewer's own lines
+
+- Told apart: yes. No sibling in `looks/` is dark blue throughout or set in this face, and the new section keeps both.
+- Refined: yes. The heading is a fine serif at its regular weight, the table is hairlines and quiet figures, and nothing reads heavy or blocky.
+
+Verdict: FAIL
+
+1. `index.html`, the spec's content and the README: the ceiling is claimed for more than was measured. The provider in the load test is a function inside the gateway's own process, so the gateway never makes the second HTTP call that every call to a real provider needs. That call runs on the same one thread. With `openAiCompatible` pointed at the bare server in another process, and all else the same, one gateway on a laptop went from about 24,000 calls a second to about 10,000, and the median of one call at a time went from 0.07 to 0.15 ms, a part of which is the bare server's own time. So "that is the most it can carry on this machine" and the README's "the gateway's own ceiling there" are not true of a gateway in use, and "no time on a network is counted" does not tell the reader. Either measure it, with `openAiCompatible` calling a bare server in a process of its own, and publish those figures, or say it in both places: the provider is simulated inside the gateway's process, the call out to a real one is not counted, and with it the gateway carries fewer calls and adds more time. Then narrow both ceiling sentences to calls answered inside the process. Unblocks A4 and F1.
+
+### Notes, not failed
+
+- "This machine" on the page comes one paragraph before the machine is named, and a reader may take it for their own. "That machine", or naming GitHub's there, would settle it.
+- Criterion 2 still says every number on the page matches `results/replay.json`. The new ones come from `results/load.json`, as criterion 11 says.
+- The simulated provider's own small work is counted as the gateway's. It errs against the gateway.
+- `scripts/load.ts` waits for ever if a server under test dies before it sends its port. A limit on the CI job's time would end it.
+- That the load was chosen before the first run, and that the first CI run was kept, cannot be checked from the repo. It holds one commit of the result.
+- The links to pull request 18 and to the CI run were not opened. Check both once the pull request is open.

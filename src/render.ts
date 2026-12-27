@@ -237,11 +237,11 @@ export function budgetRows(caller: CallerName, without: Replay, withBudget: Repl
   return `<div class="pair"><h3 data-quoted>${caller}</h3>${drawn("No budget", without)}${drawn("Budget", withBudget)}</div>`;
 }
 
-/** The time a call takes with no model to wait for: HTTP by itself, then through the gateway. */
-export function loadRows({ bare, gateway }: Pick<LoadResults, "bare" | "gateway">): string {
-  const drawn = (name: string, { latencyMs: { p50, p95, p99 } }: LoadResults["bare"]) =>
+/** The time a call takes with no model to wait for: straight to the provider, then through the gateway. */
+export function loadRows({ direct, gateway }: Pick<LoadResults, "direct" | "gateway">): string {
+  const drawn = (name: string, { latencyMs: { p50, p95, p99 } }: LoadResults["direct"]) =>
     `<tr><th scope="row">${name}</th>${[p50, p95, p99].map(({ median }) => `<td>${millisText(median)}</td>`).join("")}</tr>`;
-  return drawn("HTTP alone", bare) + drawn("Gateway", gateway);
+  return drawn("No gateway", direct) + drawn("Gateway", gateway);
 }
 
 /** Every call as a quiet tick, with the chosen one drawn strong. */

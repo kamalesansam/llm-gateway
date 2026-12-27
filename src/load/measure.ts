@@ -66,8 +66,9 @@ export interface LoadResults {
   /** The workflow run that measured it, or null when it was run by hand. */
   readonly run: string | null;
   readonly settings: LoadSettings;
-  /** A server that reads each call and sends back a fixed answer: HTTP and nothing else. */
-  readonly bare: TargetResult;
+  /** Straight to the stand-in provider, which reads each call and sends back a fixed answer at once. */
+  readonly direct: TargetResult;
+  /** The same calls through the gateway to the same provider. */
   readonly gateway: TargetResult;
 }
 

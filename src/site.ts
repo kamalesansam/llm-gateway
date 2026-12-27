@@ -151,24 +151,25 @@ export async function siteSlots(): Promise<Record<string, string>> {
   };
 }
 
-function loadClaims({ run, gateway, bare }: LoadResults): [string, boolean][] {
+function loadClaims({ run, gateway, direct }: LoadResults): [string, boolean][] {
   return [
     ["the load test was measured on GitHub Actions", run !== null],
     ["the gateway's thread was busy the whole time", gateway.busy.low > 0.99],
     [
-      "a call through the gateway takes longer than HTTP alone",
-      gateway.latencyMs.p50.median > bare.latencyMs.p50.median,
+      "a call through the gateway takes longer than one straight to the provider",
+      gateway.latencyMs.p50.median > direct.latencyMs.p50.median,
     ],
   ];
 }
 
 /** What the load test measured, from the committed result: the build does not run it again. */
 function loadSlots(results: LoadResults): Record<string, string> {
-  const { measuredOn, machine, settings, gateway } = results;
+  const { measuredOn, machine, settings, direct, gateway } = results;
   return {
     "load-rows": loadRows(results),
     "load-rate": String(settings.steady.perSecond),
     "load-half": millisText(gateway.latencyMs.p50.median),
+    "load-half-direct": millisText(direct.latencyMs.p50.median),
     "load-most": millisText(gateway.latencyMs.p99.median),
     "load-worst": millisText(gateway.latencyMs.p99.high),
     "load-carried": Math.round(gateway.callsPerSecond.median).toLocaleString("en-US"),

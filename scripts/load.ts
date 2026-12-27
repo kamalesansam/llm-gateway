@@ -12,8 +12,8 @@ import {
   type Round,
 } from "../src/load/measure.ts";
 
-// Drives the real HTTP server over the loopback, with a bare node:http server beside it for scale,
-// and writes results/load.json. The figures belong to the machine that ran it: no test compares them.
+// Sends the same calls to a stand-in provider twice over the loopback, straight and through the real
+// gateway server, and writes results/load.json. The figures belong to the machine that ran it: no test compares them.
 
 const BODY = JSON.stringify({
   model: "atlas-large",
@@ -26,8 +26,10 @@ class Target {
   readonly child: ChildProcess;
   port = 0;
 
-  constructor(kind: "bare" | "gateway") {
-    this.child = fork(new URL("./load-target.ts", import.meta.url), [kind]);
+  /** The gateway in front of a provider's address, or the provider when there is none. */
+  constructor(providerUrl?: string) {
+    const args = providerUrl === undefined ? [] : [providerUrl];
+    this.child = fork(new URL("./load-target.ts", import.meta.url), args);
   }
 
   async ready(): Promise<this> {
@@ -111,16 +113,15 @@ async function flatOut(target: Target, seconds: number): Promise<number> {
   return (answered * 1000) / (performance.now() - start);
 }
 
-const targets = {
-  bare: await new Target("bare").ready(),
-  gateway: await new Target("gateway").ready(),
-};
-const rounds: Record<keyof typeof targets, Round[]> = { bare: [], gateway: [] };
+const direct = await new Target().ready();
+const gateway = await new Target(`http://127.0.0.1:${direct.port}/v1`).ready();
+const targets = { direct, gateway };
+const rounds: Record<keyof typeof targets, Round[]> = { direct: [], gateway: [] };
 for (const target of Object.values(targets)) await flatOut(target, LOAD.warmUpSeconds);
 
 for (let round = 0; round < LOAD.rounds; round += 1) {
   const due = arrivals(LOAD.seed + round, LOAD.steady.perSecond, LOAD.steady.seconds);
-  const order = ["bare", "gateway"] as const;
+  const order = ["direct", "gateway"] as const;
   for (const name of round % 2 === 0 ? order : order.toReversed()) {
     const target = targets[name];
     const latencyMs = percentiles(await steady(target, due));
@@ -146,7 +147,7 @@ const results: LoadResults = {
     ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`
     : null,
   settings: LOAD,
-  bare: summarise(rounds.bare),
+  direct: summarise(rounds.direct),
   gateway: summarise(rounds.gateway),
 };
 await writeFile(
