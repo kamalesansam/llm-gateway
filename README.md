@@ -79,7 +79,7 @@ What the gateway itself adds is measured, not simulated. `npm run load` sends th
 | p99 | 0.36 ms (0.33 to 0.38) | 9.75 ms (5.42 to 11.53) | `results/load.json` |
 | Calls a second, flat out with 32 callers | 13,911 (12,518 to 14,035) | 1,910 (1,637 to 2,125) | `results/load.json` |
 
-One gateway process has one thread, and it was busy the whole of the flat-out spell, so about 1,900 calls a second was its ceiling on that machine. The provider was busy 60% of the time when it was called straight: the first column is the most the caller could send, and the provider's own ceiling is higher.
+One gateway process has one thread, and it was busy the whole of the flat-out spell, so about 1,900 calls a second was its ceiling on that machine. The provider was busy 60% of the time when it was called straight: 13,911 calls a second is the most the caller could send, and the provider's own ceiling is higher.
 
 Measured on 2026-12-27 by [a GitHub Actions run](https://github.com/kamalesansam/llm-gateway/actions/runs/52064459220) on a hosted machine with 4 cores (AMD EPYC 7763) and Node 26.15.0. The caller, the gateway and the provider are three processes on that machine, so no time on a network is counted. Every pull request runs the same test and keeps its result as an artifact. Hosted machines differ, so expect other figures, and no test compares them.
 

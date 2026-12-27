@@ -608,3 +608,45 @@ Verdict: FAIL
 - `scripts/load.ts` waits for ever if a server under test dies before it sends its port. A limit on the CI job's time would end it.
 - That the load was chosen before the first run, and that the first CI run was kept, cannot be checked from the repo. It holds one commit of the result.
 - The links to pull request 18 and to the CI run were not opened. Check both once the pull request is open.
+
+## Round 14, 2026-12-27
+
+A round on the failure of round 13: the load test with the provider in a process of its own, the new CI result, and the rewritten section and README. The 108 tests, the types and the lint pass. The full load test was not run again. Lines not named here stand as graded in round 13.
+
+### Round 13 failure
+
+- 1 CLOSED: the same calls now go to one stand-in provider twice, straight and through the real server with `openAiCompatible`, and the provider is its own process. So the gateway's own call over HTTP is in every figure. The ceiling fell from 6,627 to 1,910 calls a second and the median rose from 0.26 to 0.98 ms, on two different hosted machines, and the page and the README give the new figures only.
+
+### Lines graded again
+
+- A1 PASS: no breach of rules 1 to 45 in the new strings.
+- A3 PASS: the same faces, sizes and tabular table as before.
+- A4 PASS: every sentence of the section and the README's part on the load test matches the code or the file. The ceiling is now said of the machine that ran the test, and "more than twice as fast on the same laptop" is what round 13 measured, about 24,000 calls a second against 10,000.
+- A5 PASS: the table's six figures, the worst round and the ceiling are those in `results/load.json`. All eight README cells, with their lows and highs, follow from its rounds.
+- B1 PASS: the screenshots were retaken, and at 8419 and 7244 px they are as tall as the page.
+- B2 PASS: no sideways scroll at 360, 390, 768 and 1280 px, and the link is 44 px tall.
+- C1 PASS: the script is still 34.5 KB gzipped against 40 KB.
+- C3, D1, D2 PASS: nothing in the section moves or is hidden, with or without reduced motion.
+- D3 PASS: page height stays 8663, 8419 and 7244 px at 360, 390 and 1280 px through every limit.
+- E3 PASS: the caption and headers name the new rows, and the link shows its focus ring from the keyboard.
+- F1 PASS: criteria 2, 7, 11 and 12 hold, and criterion 2 names both files.
+- F2 PASS: no TODO, placeholder or commented-out code. The withdrawn clock change left nothing behind.
+
+### The method
+
+- The bottleneck: the gateway's thread was busy at least 99.9% of every flat-out spell. The provider, called straight, was busy 60% of the time at 13,911 calls a second, seven times what the gateway sent it. So neither the caller nor the provider held the gateway back, and the README is right that the figure with no gateway is the caller's limit.
+- Retries: the gateway tries a failed call again, which could have hidden a failure behind a 200. In a short check on a laptop, 29,139 calls with idle gaps of 5 and 7 s between bursts were all answered on the first try. A retry would also show in the time, since it waits first.
+
+### Reviewer's own lines
+
+- Told apart: yes, unchanged.
+- Refined: yes, unchanged.
+
+Verdict: PASS
+
+### Notes, not failed
+
+- README: "the first column is the most the caller could send" is true of the last row only. "The 13,911 in the first column" would say so.
+- `scripts/load.ts` does not read `x-gateway-tries`, so a retry in CI would pass without a word. Ending the run on anything but 1 would settle it.
+- DESIGN.md says the load table's times are a thousandth of the stream's axis. They are smaller still: 9.75 ms is about a three-thousandth of 30 s.
+- The links to pull request 18 and to the new CI run were not opened. Check both once the pull request is open.

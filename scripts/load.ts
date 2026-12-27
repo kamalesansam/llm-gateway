@@ -45,7 +45,7 @@ class Target {
     return busy;
   }
 
-  /** One call, answered to its last byte. Anything but a 200 ends the run. */
+  /** One call, answered to its last byte. Anything but a 200 on the first try ends the run. */
   call(): Promise<void> {
     return new Promise((resolve, reject) => {
       const sent = request(
@@ -62,7 +62,9 @@ class Target {
           },
         },
         (answer) => {
-          if (answer.statusCode !== 200) reject(new Error(`got a ${answer.statusCode}`));
+          const tries = answer.headers["x-gateway-tries"] ?? "1";
+          if (answer.statusCode !== 200 || tries !== "1")
+            reject(new Error(`got a ${answer.statusCode} after ${tries} tries`));
           answer.resume();
           answer.on("end", resolve);
           answer.on("error", reject);
