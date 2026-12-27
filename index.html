@@ -204,14 +204,14 @@
         <div class="copy">
           <h2 id="load-title">What the gateway itself adds</h2>
           <p>
-            The calls above are simulated. This part is measured. The gateway's real server was sent
-            <!--slot:load-rate--> calls a second, with a provider that answers at once, so the time that is left is
-            HTTP and the gateway's own work.
+            The calls above are simulated. This part is measured. The same calls were sent twice,
+            <!--slot:load-rate--> a second: straight to a provider, and through the gateway's real server to that
+            provider. It answers at once, so the difference is what the gateway adds.
           </p>
         </div>
         <table class="tally spend-table">
           <caption class="visually-hidden">
-            How soon calls were answered, with HTTP alone and through the gateway
+            How soon calls were answered, straight from the provider and through the gateway
           </caption>
           <thead>
             <tr>
@@ -227,21 +227,23 @@
         </table>
         <div class="copy">
           <p>
-            Half of the calls were back in <!--slot:load-half-->, and 99 in 100 in <!--slot:load-most-->. In the
-            worst of <!--slot:load-rounds--> rounds that last figure was <!--slot:load-worst-->. The simulated models
-            on this page take <span class="nowrap"><!--slot:answer-from--> to <!--slot:answer-to--> s</span> to answer.
+            Half of the calls were back in <!--slot:load-half--> through the gateway, against
+            <!--slot:load-half-direct--> without it, and 99 in 100 in <!--slot:load-most-->. In the worst of
+            <!--slot:load-rounds--> rounds that last figure was <!--slot:load-worst-->. The simulated models on this
+            page take <span class="nowrap"><!--slot:answer-from--> to <!--slot:answer-to--> s</span> to answer.
           </p>
           <p>
             Then <!--slot:load-callers--> callers sent calls as fast as they were answered. One gateway process
-            answered <!--slot:load-carried--> a second. Its one thread was busy the whole time, so that is the most it
-            can carry on this machine.
+            carried <!--slot:load-carried--> a second. Its one thread was busy the whole time, so that was its limit on
+            the machine that ran the test.
           </p>
           <p class="small">
-            HTTP alone is a server that reads each call and sends back a fixed answer. The limit, the circuit breaker
-            and a budget were all on in the gateway. Each figure is the middle one of <!--slot:load-rounds--> rounds,
-            measured on <span class="nowrap"><!--slot:load-date--></span> on a GitHub Actions machine with
-            <!--slot:load-cores--> cores. The callers ran on the same machine, so no time on a network is counted. The
-            command is <span class="nowrap">npm run load</span>, and another machine will give other figures.
+            That was a GitHub Actions machine with <!--slot:load-cores--> cores, on
+            <span class="nowrap"><!--slot:load-date--></span>. The provider is a small server that reads each call and
+            sends back a fixed answer. The callers, the gateway and the provider were three processes on that machine,
+            so no time on a network is counted. The limit, the circuit breaker and a budget were all on. Each figure is
+            the middle one of <!--slot:load-rounds--> rounds. The command is
+            <span class="nowrap">npm run load</span>, and another machine will give other figures.
           </p>
           <div class="links">
             <a class="textbtn" href="https://github.com/kamalesansam/llm-gateway/blob/main/results/load.json">Every round, as measured</a>
