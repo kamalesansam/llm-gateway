@@ -11,6 +11,7 @@
   "scripts": {
     "serve": "node src/server.ts",
     "replay": "node scripts/replay.ts",
+    "load": "node scripts/load.ts",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "format": "oxfmt src scripts tests vite.config.ts",

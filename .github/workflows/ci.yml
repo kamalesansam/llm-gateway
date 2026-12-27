@@ -1,5 +1,7 @@
 # Runs the checks on every pull request: lint, format, types, the tests (including the HTTP server
 # on a real port and the replay rebuilt against the committed result file) and the page build.
+# Beside them it runs the load test on a machine of its own and keeps the result as an artifact, which
+# is where results/load.json comes from. A slow run does not fail: hosted runners differ too much.
 name: CI
 
 on:
@@ -25,3 +27,18 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  load:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run load
+      - uses: actions/upload-artifact@v7
+        with:
+          name: load
+          path: results/load.json
