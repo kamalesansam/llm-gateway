@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@fontsource/old-standard-tt": "^6.0.0",
-    "@fontsource/overpass": "^6.0.0",
+    "@fontsource/overpass": "^6.0.1",
     "@types/node": "^26.6.12",
     "fast-check": "^5.0.1",
     "oxfmt": "^0.84.0",
